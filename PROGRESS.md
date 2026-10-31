@@ -4,7 +4,7 @@
 > 新决策追加到 §4；新完成的模块写进 §3 并附验证方式。
 > 目的：上下文丢失后，任何人（包括未来的我）能在 5 分钟内接着干。
 
-最后更新：**2026-10-31 17:50**
+最后更新：**2026-10-31 18:20**
 
 ---
 
@@ -261,6 +261,7 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | [docs/需求基线.md](docs/需求基线.md) | **需求基线 v1：五条关键口径 + 做/不做清单（上位约束）** |
 | [docs/基建体检-2026-10-31.md](docs/基建体检-2026-10-31.md) | **基建体检：版本控制/迁移/编排三大欠账 + 修复顺序** |
 | [docs/vendor-versions.md](docs/vendor-versions.md) | **三仓库版本锚点（后端/前端 commit + 恢复方法）** |
+| [docs/design/M2-04-无单收发货.md](docs/design/M2-04-无单收发货.md) | **无单收发货设计（方案 B，含 D1/D2 待确认项）** |
 | [docs/sdd/README.md](docs/sdd/README.md) | **SDD 开发规范：三层产物、状态机、五条硬规则** |
 | [docs/sdd/specs/M2-03-单据红冲/](docs/sdd/specs/M2-03-单据红冲/) | **SDD 样板：红冲的 spec / plan / tasks** |
 | [assistant/README.md](assistant/README.md) | 助理服务接口与产物块 |
