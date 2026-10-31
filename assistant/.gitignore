@@ -1,0 +1,5 @@
+# Python 依赖目录（1054 个文件），不入库
+libs/
+.tmp/
+wheels/
+*.log

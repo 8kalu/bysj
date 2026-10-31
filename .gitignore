@@ -1,0 +1,21 @@
+# ---- 依赖与构建产物 ----
+**/node_modules/
+**/target/
+**/dist/
+**/libs/
+__pycache__/
+*.py[cod]
+*.log
+
+# ---- 本地缓存与运行时 ----
+.cache/
+.venv/
+venv/
+
+# ---- vendor 是独立 git 仓库，见 docs/vendor-versions.md ----
+vendor/
+
+# ---- IDE ----
+.idea/
+.vscode/
+*.iml
