@@ -4,7 +4,7 @@
 > 新决策追加到 §4；新完成的模块写进 §3 并附验证方式。
 > 目的：上下文丢失后，任何人（包括未来的我）能在 5 分钟内接着干。
 
-最后更新：**2026-10-31 17:10**
+最后更新：**2026-10-31 17:50**
 
 ---
 
@@ -236,7 +236,9 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 4. **每个模块必须带验证**：写完要有可重复执行的脚本或单测，写进 §3。
 5. **决策落到 §4**：任何架构级决定，先写进这张表再执行。
 6. **范围外的事不做**：平台 API 对接、刊登、广告分析、MRP、财务总账（见 docs/07）。
-7. **需求走 SDD**：新功能先在 `docs/sdd/specs/` 写 spec，AC 经确认（reviewed）后才写代码；
+7. **三仓库提交**：改完用 `powershell -ExecutionPolicy Bypass -File scripts\commit-all.ps1 "M2-03 T5 xxx"`
+   一次性提交「项目资产 / 后端 / 前端」，里程碑加 `-UpdateAnchor` 记录版本锚点（见 docs/vendor-versions.md）。
+8. **需求走 SDD**：新功能先在 `docs/sdd/specs/` 写 spec，AC 经确认（reviewed）后才写代码；
    收口时 `python scripts/sdd_check.py --all` 必须全绿。见 [docs/sdd/README.md](docs/sdd/README.md)。
 
 ---
@@ -258,6 +260,7 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | [docs/plans/ROADMAP.md](docs/plans/ROADMAP.md) | **M1–M6 项目周期总纲（对齐开题/初稿/答辩）** |
 | [docs/需求基线.md](docs/需求基线.md) | **需求基线 v1：五条关键口径 + 做/不做清单（上位约束）** |
 | [docs/基建体检-2026-10-31.md](docs/基建体检-2026-10-31.md) | **基建体检：版本控制/迁移/编排三大欠账 + 修复顺序** |
+| [docs/vendor-versions.md](docs/vendor-versions.md) | **三仓库版本锚点（后端/前端 commit + 恢复方法）** |
 | [docs/sdd/README.md](docs/sdd/README.md) | **SDD 开发规范：三层产物、状态机、五条硬规则** |
 | [docs/sdd/specs/M2-03-单据红冲/](docs/sdd/specs/M2-03-单据红冲/) | **SDD 样板：红冲的 spec / plan / tasks** |
 | [assistant/README.md](assistant/README.md) | 助理服务接口与产物块 |
