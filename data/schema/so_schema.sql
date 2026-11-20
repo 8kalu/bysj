@@ -153,7 +153,7 @@ create table if not exists so_shipment (
 create table if not exists so_shipment_item (
     id                bigint(20)    not null                comment '主键',
     shipment_id       bigint(20)    not null                comment '出库单ID',
-    order_item_id     bigint(20)    not null                comment '关联销售订单明细ID',
+    order_item_id     bigint(20)    default null            comment '关联销售订单明细ID（无单出库为空，M2-04 放开）',
     item_id           bigint(20)    not null                comment '物料ID',
     should_qty        decimal(18,4) not null default 0      comment '应发数量',
     real_qty          decimal(18,4) not null default 0      comment '实发数量',

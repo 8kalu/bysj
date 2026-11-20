@@ -12,6 +12,11 @@ __pycache__/
 .venv/
 venv/
 
+# ---- 本地环境变量（含 API Key，绝不入库；模板见 assistant/.env.example）----
+.env
+.env.*
+!.env.example
+
 # ---- vendor 是独立 git 仓库，见 docs/vendor-versions.md ----
 vendor/
 

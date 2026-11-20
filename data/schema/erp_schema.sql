@@ -222,7 +222,7 @@ create table po_receipt (
 create table po_receipt_item (
     id              bigint(20)    not null                comment '主键',
     receipt_id      bigint(20)    not null                comment '入库单ID',
-    order_item_id   bigint(20)    not null                comment '关联采购订单明细ID',
+    order_item_id   bigint(20)    default null            comment '关联采购订单明细ID（无单入库为空，M2-04 放开）',
     item_id         bigint(20)    not null                comment '物料ID',
     should_qty      decimal(18,4) not null default 0      comment '应收数量',
     real_qty        decimal(18,4) not null default 0      comment '实收数量',
