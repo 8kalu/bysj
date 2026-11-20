@@ -18,7 +18,7 @@ import pathlib
 import re
 import sys
 
-PROJECT = pathlib.Path(__file__).resolve().parent.parent / "erp-ai"
+PROJECT = pathlib.Path(__file__).resolve().parent.parent
 SPECS = PROJECT / "docs" / "sdd" / "specs"
 
 SPEC_SECTIONS = [

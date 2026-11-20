@@ -100,7 +100,8 @@ def main() -> None:
         print(f"       auditId = {audit_id}")
 
     print("\n=== 审计查询 ===")
-    s, rows = get_json(f"{BASE}/audit/smoke-1")
+    # M2-06：审计接口按用户归属查询，必须带 token
+    s, rows = get_json(f"{BASE}/audit/smoke-1?token={token}")
     ok = s == 200 and rows.get("rows")
     print(f"[{'OK ' if ok else 'FAIL'}] 审计记录 {len(rows.get('rows', [])) if isinstance(rows, dict) else 0} 条")
     if ok:

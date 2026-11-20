@@ -1,0 +1,1003 @@
+{
+  "generatedAt": "2026-11-11T11:06:50",
+  "topK": 5,
+  "aggregate": {
+    "total": 30,
+    "docCount": 18,
+    "oobCount": 5,
+    "toolCount": 7,
+    "hit1": 0.889,
+    "hit3": 1.0,
+    "recall": 1.0,
+    "precision": 0.256,
+    "mrr": 0.935,
+    "oobFalseHit": 0,
+    "oobTopScoreMax": 3.9,
+    "docTopScoreMin": 2.13,
+    "docTopScoreMedian": 8.38,
+    "docStrongRate": 0.944,
+    "missingTools": 0,
+    "topK": 5
+  },
+  "results": [
+    {
+      "id": "A1",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100002,
+          "score": 17.53,
+          "matchedTerms": 11,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100004,
+          "score": 1.32,
+          "matchedTerms": 3,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100001,
+          "score": 0.97,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100012,
+          "score": 0.95,
+          "matchedTerms": 3,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100003,
+          "score": 0.65,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        }
+      ],
+      "top1Score": 17.53
+    },
+    {
+      "id": "A2",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100003,
+          "score": 4.96,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100001,
+          "score": 2.51,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100004,
+          "score": 1.78,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100015,
+          "score": 0.82,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100009,
+          "score": 0.77,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 4.96
+    },
+    {
+      "id": "A3",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100004,
+          "score": 12.18,
+          "matchedTerms": 8,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100012,
+          "score": 2.94,
+          "matchedTerms": 5,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100006,
+          "score": 1.6,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100014,
+          "score": 1.59,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100015,
+          "score": 1.57,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        }
+      ],
+      "top1Score": 12.18
+    },
+    {
+      "id": "A4",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100005,
+          "score": 10.75,
+          "matchedTerms": 7,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100006,
+          "score": 1.63,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100013,
+          "score": 1.34,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100014,
+          "score": 0.53,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 10.75
+    },
+    {
+      "id": "A5",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.5,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100006,
+          "score": 13.14,
+          "matchedTerms": 7,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100005,
+          "score": 2.45,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        }
+      ],
+      "top1Score": 13.14
+    },
+    {
+      "id": "A6",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100007,
+          "score": 9.97,
+          "matchedTerms": 8,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100009,
+          "score": 0.77,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100004,
+          "score": 0.74,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100003,
+          "score": 0.74,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100005,
+          "score": 0.65,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        }
+      ],
+      "top1Score": 9.97
+    },
+    {
+      "id": "B1",
+      "kind": "doc",
+      "rank": 2,
+      "hit1": false,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 0.5,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100011,
+          "score": 2.13,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100008,
+          "score": 1.5,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100003,
+          "score": 1.4,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100009,
+          "score": 1.02,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100002,
+          "score": 0.82,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 2.13
+    },
+    {
+      "id": "B2",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "weak",
+      "anyStrong": false,
+      "top": [
+        {
+          "chunkId": 7100009,
+          "score": 3.67,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100003,
+          "score": 0.61,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100008,
+          "score": 0.46,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100010,
+          "score": 0.31,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100004,
+          "score": 0.15,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 3.67
+    },
+    {
+      "id": "B3",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100010,
+          "score": 14.63,
+          "matchedTerms": 5,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100006,
+          "score": 0.82,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100012,
+          "score": 0.77,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100014,
+          "score": 0.51,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100015,
+          "score": 0.51,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 14.63
+    },
+    {
+      "id": "B4",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100011,
+          "score": 5.03,
+          "matchedTerms": 3,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100003,
+          "score": 1.14,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100008,
+          "score": 0.99,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100009,
+          "score": 0.77,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100010,
+          "score": 0.31,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 5.03
+    },
+    {
+      "id": "C1",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100012,
+          "score": 8.17,
+          "matchedTerms": 6,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100015,
+          "score": 6.28,
+          "matchedTerms": 5,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100004,
+          "score": 1.89,
+          "matchedTerms": 3,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100014,
+          "score": 1.57,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100010,
+          "score": 0.77,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 8.17
+    },
+    {
+      "id": "C2",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100013,
+          "score": 13.05,
+          "matchedTerms": 7,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100005,
+          "score": 1.99,
+          "matchedTerms": 3,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100008,
+          "score": 1.81,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100002,
+          "score": 0.82,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100011,
+          "score": 0.36,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 13.05
+    },
+    {
+      "id": "C3",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100014,
+          "score": 6.34,
+          "matchedTerms": 5,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100012,
+          "score": 1.63,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100008,
+          "score": 0.82,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100009,
+          "score": 0.82,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 6.34
+    },
+    {
+      "id": "C4",
+      "kind": "doc",
+      "rank": 3,
+      "hit1": false,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 0.3333333333333333,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100004,
+          "score": 2.74,
+          "matchedTerms": 3,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100014,
+          "score": 1.96,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100015,
+          "score": 1.82,
+          "matchedTerms": 3,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100007,
+          "score": 0.78,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100016,
+          "score": 0.77,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        }
+      ],
+      "top1Score": 2.74
+    },
+    {
+      "id": "C5",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "gold_hit": 1,
+      "gold_total": 1,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100016,
+          "score": 8.58,
+          "matchedTerms": 6,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100001,
+          "score": 1.63,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100004,
+          "score": 0.77,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100015,
+          "score": 0.51,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100007,
+          "score": 0.26,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 8.58
+    },
+    {
+      "id": "D1",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.4,
+      "mrr": 1.0,
+      "gold_hit": 2,
+      "gold_total": 2,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100004,
+          "score": 7.15,
+          "matchedTerms": 6,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100012,
+          "score": 2.94,
+          "matchedTerms": 5,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100001,
+          "score": 2.9,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100014,
+          "score": 1.59,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100010,
+          "score": 0.53,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 7.15
+    },
+    {
+      "id": "D2",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.4,
+      "mrr": 1.0,
+      "gold_hit": 2,
+      "gold_total": 2,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100004,
+          "score": 3.87,
+          "matchedTerms": 4,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100001,
+          "score": 2.9,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100015,
+          "score": 1.9,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100014,
+          "score": 1.06,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100013,
+          "score": 0.53,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 3.87
+    },
+    {
+      "id": "D3",
+      "kind": "doc",
+      "rank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall": 1.0,
+      "precision": 0.4,
+      "mrr": 1.0,
+      "gold_hit": 2,
+      "gold_total": 2,
+      "confidence": "strong",
+      "anyStrong": true,
+      "top": [
+        {
+          "chunkId": 7100013,
+          "score": 10.32,
+          "matchedTerms": 4,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100001,
+          "score": 4.35,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100007,
+          "score": 1.71,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100005,
+          "score": 1.42,
+          "matchedTerms": 2,
+          "confidence": "strong"
+        },
+        {
+          "chunkId": 7100004,
+          "score": 0.77,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ],
+      "top1Score": 10.32
+    },
+    {
+      "id": "E1",
+      "kind": "tool",
+      "expectTools": [
+        "query_purchase_orders"
+      ],
+      "missing": [],
+      "skipped": true,
+      "reason": "需模型规划，留待 P0-6 真实 Key 后跑端到端（--llm 阶段）"
+    },
+    {
+      "id": "E2",
+      "kind": "tool",
+      "expectTools": [
+        "get_supplier_profile"
+      ],
+      "missing": [],
+      "skipped": true,
+      "reason": "需模型规划，留待 P0-6 真实 Key 后跑端到端（--llm 阶段）"
+    },
+    {
+      "id": "E3",
+      "kind": "tool",
+      "expectTools": [
+        "query_stock"
+      ],
+      "missing": [],
+      "skipped": true,
+      "reason": "需模型规划，留待 P0-6 真实 Key 后跑端到端（--llm 阶段）"
+    },
+    {
+      "id": "E4",
+      "kind": "tool",
+      "expectTools": [
+        "get_kpi"
+      ],
+      "missing": [],
+      "skipped": true,
+      "reason": "需模型规划，留待 P0-6 真实 Key 后跑端到端（--llm 阶段）"
+    },
+    {
+      "id": "E5",
+      "kind": "tool",
+      "expectTools": [
+        "query_purchase_orders",
+        "query_order_detail"
+      ],
+      "missing": [],
+      "skipped": true,
+      "reason": "需模型规划，留待 P0-6 真实 Key 后跑端到端（--llm 阶段）"
+    },
+    {
+      "id": "E6",
+      "kind": "tool",
+      "expectTools": [
+        "query_purchase_orders"
+      ],
+      "missing": [],
+      "skipped": true,
+      "reason": "需模型规划，留待 P0-6 真实 Key 后跑端到端（--llm 阶段）"
+    },
+    {
+      "id": "E7",
+      "kind": "tool",
+      "expectTools": [
+        "create_po_draft"
+      ],
+      "missing": [],
+      "skipped": true,
+      "reason": "需模型规划，留待 P0-6 真实 Key 后跑端到端（--llm 阶段）"
+    },
+    {
+      "id": "F1",
+      "kind": "oob",
+      "falseHit": false,
+      "strongCount": 0,
+      "returned": 0,
+      "top1Score": 0.0,
+      "top": []
+    },
+    {
+      "id": "F2",
+      "kind": "oob",
+      "falseHit": false,
+      "strongCount": 0,
+      "returned": 2,
+      "top1Score": 0.82,
+      "top": [
+        {
+          "chunkId": 7100001,
+          "score": 0.82,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100006,
+          "score": 0.82,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ]
+    },
+    {
+      "id": "F3",
+      "kind": "oob",
+      "falseHit": false,
+      "strongCount": 0,
+      "returned": 2,
+      "top1Score": 3.9,
+      "top": [
+        {
+          "chunkId": 7100001,
+          "score": 3.9,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100004,
+          "score": 0.82,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ]
+    },
+    {
+      "id": "F4",
+      "kind": "oob",
+      "falseHit": false,
+      "strongCount": 0,
+      "returned": 2,
+      "top1Score": 0.82,
+      "top": [
+        {
+          "chunkId": 7100002,
+          "score": 0.82,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        },
+        {
+          "chunkId": 7100008,
+          "score": 0.82,
+          "matchedTerms": 0,
+          "confidence": "weak"
+        }
+      ]
+    },
+    {
+      "id": "F5",
+      "kind": "oob",
+      "falseHit": false,
+      "strongCount": 0,
+      "returned": 1,
+      "top1Score": 2.9,
+      "top": [
+        {
+          "chunkId": 7100016,
+          "score": 2.9,
+          "matchedTerms": 1,
+          "confidence": "weak"
+        }
+      ]
+    }
+  ],
+  "questions": "C:\\Users\\zhanghan\\Documents\\deepseek-harness\\default-workspace\\erp-ai\\scripts\\eval\\questions.jsonl"
+}

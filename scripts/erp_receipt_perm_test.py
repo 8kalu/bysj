@@ -41,6 +41,7 @@ def main() -> None:
         # 建单 → 审核 → 建入库单
         r = call("POST", "/erp/po", {
             "supplierId": 3000002, "orderDate": "2026-10-18",
+            "currency": "CNY", "exchangeRate": 1,
             "remark": f"入库权限测试-{user}",
             "items": [{"itemId": 1000002, "qty": 5, "price": 2}],
         }, tok)

@@ -42,6 +42,8 @@ def main() -> None:
             "supplier_id": 3000002,
             "items": [{"item_id": 1000003, "qty": 20, "price": 3.5}],
             "expect_date": "2026-11-10",
+            # M2-06：3000002 是 USD 供应商，外币草稿必须显式给汇率
+            "exchange_rate": 7.12,
         },
     })
     draft = r.get("result") if isinstance(r, dict) else None

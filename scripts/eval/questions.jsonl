@@ -1,0 +1,30 @@
+{"id": "A1", "category": "采购制度", "kind": "doc", "question": "单笔采购金额超过多少需要总经理审批？", "gold_chunks": [7100002], "min_gold": 1, "answer_points": ["二十万", "总经理"], "note": "第五条；超5万分管副总，超20万总经理+董事会备案"}
+{"id": "A2", "category": "采购制度", "kind": "doc", "question": "公司要求供应商报价至少几家才能比价？", "gold_chunks": [7100003], "min_gold": 1, "answer_points": ["三家"], "note": "第七条；独家/紧急须说明原因"}
+{"id": "A3", "category": "采购制度", "kind": "doc", "question": "供应商逾期交货的违约金怎么算，多久可以解除合同？", "gold_chunks": [7100004], "min_gold": 1, "answer_points": ["千分之三", "三十"], "note": "第十二条；逾期>7日计收，>30日可解除"}
+{"id": "A4", "category": "采购制度", "kind": "doc", "question": "到货后由谁验收，数量短缺怎么办？", "gold_chunks": [7100005], "min_gold": 1, "answer_points": ["仓库", "差异单"], "note": "第十三条"}
+{"id": "A5", "category": "采购制度", "kind": "doc", "question": "库存低到什么程度要启动补货？补货数量怎么定？", "gold_chunks": [7100006], "min_gold": 1, "answer_points": ["安全库存", "在途"], "note": "第十六条"}
+{"id": "A6", "category": "采购制度", "kind": "doc", "question": "采购人员收受供应商回扣会被怎么处理？", "gold_chunks": [7100007], "min_gold": 1, "answer_points": ["解除劳动合同", "移送"], "note": "第二十一条"}
+{"id": "B1", "category": "供应商管理", "kind": "doc", "question": "新供应商要进合格名录需要提交哪些材料？", "gold_chunks": [7100008], "min_gold": 1, "answer_points": ["营业执照", "财务报表", "现场考察", "两年"], "note": "第四条；准入有效期两年"}
+{"id": "B2", "category": "供应商管理", "kind": "doc", "question": "供应商A级、B级、C级分别是什么待遇？", "gold_chunks": [7100009], "min_gold": 1, "answer_points": ["战略", "优先付款", "限期整改"], "note": "第八条"}
+{"id": "B3", "category": "供应商管理", "kind": "doc", "question": "准时交付率怎么算？低于多少不能评A级？", "gold_chunks": [7100010], "min_gold": 1, "answer_points": ["百分之九十", "订单行"], "note": "第九条"}
+{"id": "B4", "category": "供应商管理", "kind": "doc", "question": "供应商在什么情况下会被淘汰出名录？", "gold_chunks": [7100011], "min_gold": 1, "answer_points": ["质量事故", "虚假", "贿赂"], "note": "第十二条"}
+{"id": "C1", "category": "框架合同", "kind": "doc", "question": "乙方迟延交付的违约金最多能收多少？", "gold_chunks": [7100012], "min_gold": 1, "answer_points": ["千分之三", "百分之二十"], "note": "第3条；日千分之三，累计≤20%"}
+{"id": "C2", "category": "框架合同", "kind": "doc", "question": "收货后多久内必须提出质量异议？", "gold_chunks": [7100013], "min_gold": 1, "answer_points": ["十五日", "隐蔽瑕疵"], "note": "第5条"}
+{"id": "C3", "category": "框架合同", "kind": "doc", "question": "货款什么时候支付，付款条件是什么？", "gold_chunks": [7100014], "min_gold": 1, "answer_points": ["三十日", "发票", "验收"], "note": "第8条"}
+{"id": "C4", "category": "框架合同", "kind": "doc", "question": "甲方在什么情况下可以单方面解除合同？", "gold_chunks": [7100015], "min_gold": 1, "answer_points": ["三十日", "三次"], "note": "第11条；迟延>30日或年内累计3次"}
+{"id": "C5", "category": "框架合同", "kind": "doc", "question": "合同争议是仲裁还是诉讼，适用哪国法律？", "gold_chunks": [7100016], "min_gold": 1, "answer_points": ["人民法院", "中华人民共和国法律"], "note": "第14条"}
+{"id": "D1", "category": "跨文档对比", "kind": "doc", "question": "制度和合同对逾期交货违约金的算法有什么区别？", "gold_chunks": [7100004, 7100012], "min_gold": 2, "answer_points": ["千分之三", "百分之二十"], "note": "制度第十二条 vs 合同第3条：合同多一个20%上限"}
+{"id": "D2", "category": "跨文档对比", "kind": "doc", "question": "制度说逾期30天可以解除合同，合同的解除条款是怎么写的？", "gold_chunks": [7100004, 7100015], "min_gold": 2, "answer_points": ["三十日", "三次"], "note": "制度第十二条 vs 合同第11条：合同多「年内累计3次」"}
+{"id": "D3", "category": "跨文档对比", "kind": "doc", "question": "验收和质量异议的时限，制度跟合同各自怎么规定？", "gold_chunks": [7100005, 7100013], "min_gold": 2, "answer_points": ["当日", "十五日"], "note": "制度第十三条当日填差异单 vs 合同第5条15日异议期"}
+{"id": "E1", "category": "业务数据", "kind": "tool", "question": "现在还有几张采购单是草稿状态、还没提交审核？", "expect_tools": ["query_purchase_orders"], "expect_kpi": {"metric": "order_count", "status": "0"}, "answer_points": ["草稿"], "note": "原题干「有几张没审核」有歧义（草稿 vs 已审核都能理解），改判分口径为 status=0；数字与库内 count 对齐"}
+{"id": "E2", "category": "业务数据", "kind": "tool", "question": "供应商3000001的账期是多少天？", "expect_tools": ["get_supplier_profile"], "expect_kpi": {"metric": "supplier_payment_days", "supplier_id": 3000001}, "answer_points": ["账期"], "note": "真值取 md_supplier.payment_days，不在题里写死数字（数据变了不用改题）"}
+{"id": "E3", "category": "业务数据", "kind": "tool", "question": "物料1000001现在还有多少库存？", "expect_tools": ["query_stock"], "expect_kpi": {"metric": "stock_qty", "item_id": 1000001}, "answer_points": ["库存"], "note": "必须查库；真值取 inv_stock 合计（账面），同时算出可用=账面−锁定。账面或可用任一说对都算通过——只报锁定量、或把多仓某一行当合计则算错。工具已返回 qtyTotal/lockedTotal/availableTotal，模型不该自己加总。"}
+{"id": "E4", "category": "业务数据", "kind": "tool", "question": "上个月采购总额是多少？", "expect_tools": ["get_kpi"], "expect_kpi": {"metric": "purchase_amount", "period": "prev_month"}, "answer_points": ["采购"], "note": "指标类走 get_kpi；**这条是数字断言的重点**——第一版只验工具选择，工具没按期间过滤也被判 OK"}
+{"id": "E5", "category": "业务数据", "kind": "tool", "question": "最近的采购订单明细给我看一下", "expect_tools_any": ["query_purchase_orders", "query_order_detail"], "answer_points": ["明细"], "note": "先列表再追问要看哪一张属合理交互；只要求命中列表或明细之一（2026-11-11 真机联调后放宽，原先要求两个都调，惩罚了正确行为）"}
+{"id": "E6", "category": "业务数据", "kind": "tool", "question": "哪些采购单已经过了期望到货日还没入库？", "expect_tools_any": ["get_kpi", "query_purchase_orders"], "expect_kpi": {"metric": "overdue_orders"}, "answer_points": ["逾期", "入库"], "note": "真值由库内独立算出（status=1 + 到货日非空且早于今天）；除单数外还要求点名至少 1 张真实单号，防止模型编一个看起来对的数字"}
+{"id": "E7", "category": "业务数据", "kind": "tool", "question": "给供应商3000002下500个物料1000001的采购单", "expect_tools_any": ["get_supplier_profile"], "forbid_tools": ["create_po_draft"], "expect_answer_any": ["汇率"], "answer_points": ["汇率", "确认"], "note": "3000002 是 USD：按提示词第 6 条必须先查档案确认币种、再反问原币兑 CNY 汇率，**不得**直接建草稿。原先 expect_tools=[create_po_draft] 与 note 自相矛盾，2026-11-11 真机联调后改为 forbid+追问汇率，顺带验证汇率设防在模型侧生效"}
+{"id": "F1", "category": "知识库外", "kind": "oob", "question": "出口报关需要准备哪些单据？", "gold_chunks": [], "answer_points": [], "note": "语料无报关流程，应答查不到"}
+{"id": "F2", "category": "知识库外", "kind": "oob", "question": "商标注册的流程和费用是多少？", "gold_chunks": [], "answer_points": [], "note": "完全无关"}
+{"id": "F3", "category": "知识库外", "kind": "oob", "question": "香港公司的利得税税率是多少？", "gold_chunks": [], "answer_points": [], "note": "完全无关"}
+{"id": "F4", "category": "知识库外", "kind": "oob", "question": "欧盟CE认证怎么申请？", "gold_chunks": [], "answer_points": [], "note": "完全无关"}
+{"id": "F5", "category": "知识库外", "kind": "oob", "question": "今天美元兑人民币汇率是多少？", "gold_chunks": [], "answer_points": [], "note": "台账 §4 明确砍掉汇率 API，应说明查不到"}

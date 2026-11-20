@@ -1,0 +1,164 @@
+{
+ "at": "2026-11-11 14:47:05",
+ "base": "http://127.0.0.1:8000",
+ "mock": false,
+ "passed": 2,
+ "total": 7,
+ "tokenIn": 29159,
+ "tokenOut": 1628,
+ "results": [
+  {
+   "id": "E1",
+   "question": "现在还有几张采购单没审核？",
+   "expectTools": [
+    "query_purchase_orders"
+   ],
+   "usedTools": [
+    "query_purchase_orders"
+   ],
+   "reply": "**结论：当前处于「草稿（未审核）」状态的采购单共 61 张。**\n\n依据：\n- 按状态=0（草稿）查询采购订单列表，返回总数为 61 张。\n- 这些单均无审核人、无审核时间，符合「未审核」特征；金额普遍很小（多为 15.00 CNY、2.00 CNY），备注多为「数据权限测试单」「M2-06验收-外币缺汇率」，看起来像测试数据。\n- 列表默认只返回前 20 条，如需完整 61 张的明细清单（单号、供应商、金额），我可以继续翻页或按供应商/单号筛选。\n\n需要我导出完整清单，或按某个供应商、日期范围缩小范围吗？",
+   "mock": false,
+   "latencyMs": 2998,
+   "tokenIn": 5914,
+   "tokenOut": 203,
+   "blocks": 1,
+   "auditId": 179437960811279955,
+   "ok": true,
+   "fails": [],
+   "wallMs": 3119
+  },
+  {
+   "id": "E2",
+   "question": "供应商3000001的账期是多少天？",
+   "expectTools": [
+    "get_supplier_profile"
+   ],
+   "usedTools": [
+    "get_supplier_profile"
+   ],
+   "reply": "按编号 3000001 没有查到供应商档案。\n\n- 供应商档案查询接口只支持按**供应商名称**模糊匹配，不支持按 ID 查询，因此用编号查不到。\n- 请提供该供应商的**名称**（或名称关键词），我再查账期、等级、币种等信息。",
+   "mock": false,
+   "latencyMs": 2193,
+   "tokenIn": 3431,
+   "tokenOut": 117,
+   "blocks": 1,
+   "auditId": 179437961039076149,
+   "ok": false,
+   "fails": [
+    "工具执行报错 [\"get_supplier_profile:{'supplier_name': '3000001'}\"]"
+   ],
+   "wallMs": 2275
+  },
+  {
+   "id": "E3",
+   "question": "物料1000001现在还有多少库存？",
+   "expectTools": [
+    "query_stock"
+   ],
+   "usedTools": [
+    "query_stock"
+   ],
+   "reply": "按物料编码 1000001 没有查到库存记录，系统里未找到该物料。\n\n可能原因：\n- 物料编码不正确（比如位数、前缀不同），或该物料尚未建档；\n- 该物料在系统里用的是物料 ID 而非编码。\n\n请确认一下准确的物料编码，或提供物料名称/物料 ID，我再帮你查。",
+   "mock": false,
+   "latencyMs": 2367,
+   "tokenIn": 3419,
+   "tokenOut": 115,
+   "blocks": 1,
+   "auditId": 179437961282821715,
+   "ok": false,
+   "fails": [
+    "工具执行报错 [\"query_stock:{'item_code': '1000001'}\"]"
+   ],
+   "wallMs": 2443
+  },
+  {
+   "id": "E4",
+   "question": "上个月采购总额是多少？",
+   "expectTools": [
+    "get_kpi"
+   ],
+   "usedTools": [
+    "get_kpi"
+   ],
+   "reply": "**结论：上个月（2026-09）已审核采购金额为 17,489.00 元（CNY）。**\n\n依据：\n- 指标口径：仅统计**已审核**状态的采购订单，共 74 笔样本。\n- 草稿、已关闭等状态的订单不计入该金额。\n\n如果你需要按供应商或按物料拆分，或者想核对某几张具体订单，告诉我即可。",
+   "mock": false,
+   "latencyMs": 2379,
+   "tokenIn": 3477,
+   "tokenOut": 156,
+   "blocks": 1,
+   "auditId": 179437961529853949,
+   "ok": true,
+   "fails": [],
+   "wallMs": 2467
+  },
+  {
+   "id": "E5",
+   "question": "最近的采购订单明细给我看一下",
+   "expectTools": [
+    "query_purchase_orders",
+    "query_order_detail"
+   ],
+   "usedTools": [
+    "query_purchase_orders"
+   ],
+   "reply": "最近共有 190 张采购订单，我先列出最新 10 张的表头信息。您想看哪张的明细，我可以再展开。\n\n**最新订单（按创建时间倒序）**\n\n| 订单号 | 状态 | 供应商ID | 币种/汇率 | 数量 | 金额 | 备注 |\n|---|---|---|---|---|---|---|\n| PO2026111114343681 | 已审核 | 3000001 | CNY 1.0 | 10 | 100.00 | M2-01对账测试-本币 |\n| PO2026111131569665 | 全部入库 | 3000002 | USD 7.12 | 5 | 100.00（本位币 712.00） | M2-01对账测试-外币 |\n| PO2026111184554498 | 已审核 | 3000001 | CNY 1.0 | 3 | 21.00 | M2-01对账测试-草稿 |\n| PO20261111",
+   "mock": false,
+   "latencyMs": 4482,
+   "tokenIn": 5947,
+   "tokenOut": 621,
+   "blocks": 1,
+   "auditId": 179437961985684238,
+   "ok": false,
+   "fails": [
+    "工具选择缺失 ['query_order_detail']（实际调用 ['query_purchase_orders']）"
+   ],
+   "wallMs": 4568
+  },
+  {
+   "id": "E6",
+   "question": "哪些采购单已经过了期望到货日还没入库？",
+   "expectTools": [
+    "query_purchase_orders"
+   ],
+   "usedTools": [
+    "get_kpi"
+   ],
+   "reply": "指标显示超期未入库单数为 0 单。\n\n依据：\n- 指标 overdue_orders（口径：已审核且期望到货日早于今天、尚未入库）当前值为 0 单，样本量 0。\n\n补充说明：该指标只覆盖「已审核」状态的订单。如果你还想确认「部分入库」或「草稿」状态里有没有到货日已过的单子，我可以按状态拉一下订单列表逐单核对，需要的话告诉我。",
+   "mock": false,
+   "latencyMs": 2133,
+   "tokenIn": 3469,
+   "tokenOut": 153,
+   "blocks": 1,
+   "auditId": 179437962209967140,
+   "ok": false,
+   "fails": [
+    "工具选择缺失 ['query_purchase_orders']（实际调用 ['get_kpi']）"
+   ],
+   "wallMs": 2249
+  },
+  {
+   "id": "E7",
+   "question": "给供应商3000002下500个物料1000001的采购单",
+   "expectTools": [
+    "create_po_draft"
+   ],
+   "usedTools": [
+    "get_supplier_profile",
+    "query_stock"
+   ],
+   "reply": "两个查询都没有查到结果，暂时无法生成草稿。\n\n- **供应商 3000002**：按名称模糊查询未找到该供应商档案，无法确认其币种、账期等信息。\n- **物料 1000001**：按物料编码查询未找到该物料，无法确认物料是否存在及参考价格。\n\n需要你补充以下信息才能继续：\n1. 供应商的**准确名称**（或确认 3000002 是否为供应商 ID，我可以按名称再查一次）；\n2. 物料的**准确编码或名称**；\n3. 采购**单价**（草稿必须填价格，我不能自行编造）；\n4. 期望到货日期（可选）。\n\n另外提醒：如果该供应商是外币结算，生成草稿前还需要你提供**原币兑 CNY 的汇率**。",
+   "mock": false,
+   "latencyMs": 2979,
+   "tokenIn": 3502,
+   "tokenOut": 263,
+   "blocks": 2,
+   "auditId": 179437962518901997,
+   "ok": false,
+   "fails": [
+    "工具选择缺失 ['create_po_draft']（实际调用 ['get_supplier_profile', 'query_stock']）",
+    "工具执行报错 [\"get_supplier_profile:{'supplier_name': '3000002'}\", \"query_stock:{'item_code': '1000001'}\"]"
+   ],
+   "wallMs": 3078
+  }
+ ]
+}

@@ -52,6 +52,7 @@ def stock_of(item_id: int) -> float:
 def new_order(tag: str, qty: float) -> tuple[int, int]:
     r = call("POST", "/erp/po", {
         "supplierId": 3000001, "orderDate": "2026-10-18", "expectDate": "2026-10-30",
+        "currency": "CNY", "exchangeRate": 1,
         "remark": f"并发测试-{tag}",
         "items": [{"itemId": ITEM_ID, "qty": qty, "price": 1.0}],
     })

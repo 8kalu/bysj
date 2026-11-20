@@ -59,6 +59,7 @@ def main() -> None:
     # 1. 建单
     r = call("POST", "/erp/so", {
         "customerId": CUSTOMER, "warehouseId": WAREHOUSE,
+        "currency": "CNY", "exchangeRate": 1,
         "orderDate": "2026-10-18", "expectDate": "2026-10-25",
         "platformOrderNo": "AMZ-112-8899001",
         "remark": "销售订单测试",
@@ -88,6 +89,7 @@ def main() -> None:
     available = qty2 - locked2
     r = call("POST", "/erp/so", {
         "customerId": CUSTOMER, "warehouseId": WAREHOUSE,
+        "currency": "CNY", "exchangeRate": 1,
         "orderDate": "2026-10-18",
         "items": [{"itemId": ITEM, "qty": available + 50, "price": 5.0}],
     })

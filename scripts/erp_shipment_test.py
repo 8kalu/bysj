@@ -58,6 +58,7 @@ def main() -> None:
     # 1. 建单 + 审核
     r = call("POST", "/erp/so", {
         "customerId": CUSTOMER, "warehouseId": WAREHOUSE,
+        "currency": "CNY", "exchangeRate": 1,
         "orderDate": "2026-10-19", "expectDate": "2026-10-25",
         "remark": "出库链路测试",
         "items": [{"itemId": ITEM, "qty": 100, "price": 3}],
@@ -123,6 +124,7 @@ def main() -> None:
     # 6. 仓库不一致被拒（另开一单验证）
     r = call("POST", "/erp/so", {
         "customerId": CUSTOMER, "warehouseId": WAREHOUSE, "orderDate": "2026-10-19",
+        "currency": "CNY", "exchangeRate": 1,
         "items": [{"itemId": ITEM, "qty": 5, "price": 3}],
     })
     so2 = r.get("data")

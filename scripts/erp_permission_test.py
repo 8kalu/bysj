@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""数据权限验证：同一列表接口，三个角色看到不同结果。"""
+"""数据权限验证：同一列表接口，三个角色看到不同结果。
+
+另含 M2-03 的 AC-8：无 erp:receipt:reverse 权限的账号调用红冲接口应被 403 拦截。
+前置：Redis + 后端 8080 已启动，且 data/sql/erp_reverse_menu.sql 已执行
+（该脚本按 spec §8 撤销 test / test1 两个测试角色的红冲授权）。
+"""
 from __future__ import annotations
 
 import json
@@ -46,6 +51,7 @@ def login(name: str) -> str | None:
 def create_order(token: str, remark: str) -> int | None:
     r = call("POST", "/erp/po", {
         "supplierId": 3000001,
+        "currency": "CNY", "exchangeRate": 1,
         "orderDate": "2026-10-18",
         "expectDate": "2026-10-30",
         "remark": remark,
@@ -63,6 +69,26 @@ def list_orders(token: str) -> list[dict]:
         print(f"[FAIL] 列表: {r.get('msg')}")
         return []
     return r["data"]["rows"]
+
+
+def check_reverse_permission(tokens: dict) -> bool:
+    """AC-8：无 erp:receipt:reverse 权限的账号调红冲接口应被拦截。
+
+    故意用不存在的单据 id=999999999 做对比：
+    - 超管通过权限校验，落到业务层，返回「单据不存在」类业务错误；
+    - test 账号在权限层就被 401/403 拦下。
+    这样能区分「权限拦截」和「接口本身坏了」。
+    """
+    path = "/erp/receipt/reverse/999999999?reason=test&reverseType=MISTAKE"
+    admin = call("POST", path, None, tokens.get("admin"))
+    test = call("POST", path, None, tokens.get("test"))
+    denied = test.get("code") in (401, 403) or "权限" in str(test.get("msg") or "")
+    reached_business = admin.get("code") not in (401, 403)
+    ok = bool(denied and reached_business)
+    print(f"[{'OK ' if ok else 'FAIL'}] AC-8 无权限账号红冲被拒绝")
+    print(f"       admin -> code={admin.get('code')} msg={admin.get('msg')}")
+    print(f"       test  -> code={test.get('code')} msg={test.get('msg')}")
+    return ok
 
 
 def main() -> None:
@@ -113,6 +139,10 @@ def main() -> None:
         denied = r.get("code") != 200
         print(f"[{'OK ' if denied else 'FAIL'}] test 访问 test1 的订单详情被拒绝: {r.get('msg')}")
         ok &= denied
+
+    # M2-03 AC-8：红冲按钮权限
+    print("\n--- 红冲权限（AC-8）---")
+    ok &= check_reverse_permission(tokens)
 
     print("\n结论:", "全部通过" if ok else "存在未通过项")
 
