@@ -5,7 +5,7 @@
 | 项 | 值 |
 |---|---|
 | 编号 | M2-03 |
-| 状态 | reviewed |
+| 状态 | done |
 | 所属阶段 | M2 |
 | 关联路线图项 | M2-3 单据红冲 |
 | 关联表 | `po_receipt`、`po_receipt_item`、`so_shipment`、`so_shipment_item`、`inv_stock`、`inv_stock_log`、`po_order`、`so_order` |
@@ -58,7 +58,7 @@
 | FR-9 | 接口挂数据权限，无权用户看不到的单据也不能红冲 | P0 |
 | FR-10 | 前端单据列表增加「已红冲」状态展示与红冲入口，二次确认并要求填写原因 | P1 |
 | FR-11 | 红冲必须选择**原因分类**：`纠正错误` / `客户退货`，另填说明文本 | P0 |
-| FR-12 | 入库单/出库单的订单关联**允许为空**（无单收发货）；无单单据红冲只回退库存，不回写订单。实现方式见 [M2-04 设计](../design/M2-04-无单收发货.md)：独立接口 + `post()` 无单分支 | P0 |
+| FR-12 | 入库单/出库单的订单关联**允许为空**（无单收发货）；无单单据红冲只回退库存，不回写订单。实现方式见 [M2-04 规格](../M2-04-无单收发货/spec.md)：独立接口 + `post()` 无单分支（2026-11-11 已落地） | P0 |
 | FR-13 | 无单单据在列表与打印件标注「无单」，不参与按订单维度统计 | P1 |
 
 ## 6. 数据变更
@@ -106,7 +106,7 @@
 - **AC-7** 红冲产生一条 `biz_type='PURCHASE_REVERSE'` 的流水，`biz_no` 等于原入库单号｜验证：scripts/erp_reverse_test.py#reverse_log
 - **AC-8** 无 `erp:receipt:reverse` 权限的账号调用红冲接口返回 403｜验证：scripts/erp_permission_test.py#reverse_forbidden
 - **AC-9** 红冲后 `/erp/stock/check` 仍返回 0（流水与余额一致）｜验证：scripts/erp_reverse_test.py#check_after_reverse
-- **AC-10** 无单入库单可正常过账，红冲后库存回退且不影响任何订单字段｜验证：scripts/erp_reverse_test.py#unordered_receipt（依赖 M2-04 实施）
+- **AC-10** 无单入库单可正常过账，红冲后库存回退且不影响任何订单字段｜验证：scripts/erp_reverse_test.py#AC-10（2026-11-11 M2-04 实施后补测）+ scripts/erp_unordered_test.py#reverse_receipt
 - **AC-11** 红冲时选择「客户退货」与「纠正错误」，落库的 `reverse_type` 分别为 `RETURN` / `MISTAKE`｜验证：scripts/erp_reverse_test.py#reverse_type
 - **AC-12** 未选择原因分类时红冲被拒绝｜验证：scripts/erp_reverse_test.py#reverse_type_required
 

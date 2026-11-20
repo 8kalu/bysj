@@ -145,7 +145,7 @@ draft ──► reviewed ──► implementing ──► done
 python scripts/sdd_new.py M2-03 单据红冲
 
 # 自检（章节齐全、AC 有验证、tasks 有勾选框）
-python scripts/sdd_check.py erp-ai/docs/sdd/specs/M2-03-单据红冲
+python scripts/sdd_check.py docs/sdd/specs/M2-03-单据红冲
 
 # 列出所有 spec 及其状态
 python scripts/sdd_check.py --list

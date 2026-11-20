@@ -80,15 +80,41 @@ python scripts\check_crud_api.py          # 4 个 CRUD 接口
 python scripts\erp_permission_test.py     # 采购订单数据权限
 python scripts\erp_receipt_perm_test.py   # 入库单数据权限
 python scripts\erp_concurrency_test.py    # 并发过账
+python scripts\erp_reverse_test.py        # 单据红冲 39 项（AC-1~12，含无单 AC-10）
+python scripts\erp_permission_test.py     # 数据权限 + 红冲权限 AC-8
+python scripts\erp_currency_check.py      # 双币口径守门 8 项（含真实 API 抽样）
+python scripts\erp_statement_test.py     # 供应商对账单 20 项（AC-1~10，含导出/权限/DB 交叉验证）
+python scripts\erp_transfer_test.py      # 库存调拨 44 项（AC-1~10，含并发行锁/事务回滚/对账 0/导出/权限）
+python scripts\erp_unordered_test.py     # 无单收发货 44 项（AC-1~11，含草稿合并/订单零变化/并发/403/对账 0）
+python scripts\erp_currency_check.py     # 双币守门：外币 rate=1 残留 + 金额口径
 python scripts\assistant_smoke_test.py    # 助理链路（需服务在跑）
 python scripts\assistant_draft_test.py    # 草稿→确认→落库
+python scripts\assistant_sse_test.py      # SSE 事件序列
+python scripts\assistant_guard_test.py    # 助理侧设防 38 项（AC-1~15，需 8000 开调试端点 + 8001 默认关闭）
+python scripts\assistant_guard_test.py --with-regression   # 同上 + 12 组既有回归，共 50 项
+python scripts\assistant_workbench_test.py                 # 工作台闭环 38 项（Redis 草稿/取消生成/dist，自起 8002/8003）
+python scripts\assistant_workbench_test.py --with-regression  # 同上 + 13 组回归，共 51 项
 ```
+
+> 前端产物已更新到真实 `vendor/plus-ui/dist/`（8081 可见「取消生成」），
+> 旧产物备份在 `vendor/plus-ui/dist-backup-20261111/`。
+
+> 助理侧脚本必须用项目 Python **3.12**（`assistant/libs` 是 cp312），并设置
+> `PYTHONPATH=assistant\libs;assistant`；`assistant_guard_test.py` 前置需要两个助理实例：
+> 8000 用 `ENABLE_DEBUG_TOOLS=1` 启动、8001 用默认配置（验证调试端点默认关闭）。
+>
+> 本机有 HTTP 代理时，验收脚本要绕开：
+> `env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY python scripts\xxx.py`
+> （`erp_currency_check.py` 内部已禁用代理，可直接跑。）
 
 单元测试：
 
 ```powershell
 cd vendor\RuoYi-Vue-Plus
 .\mvnw.cmd -pl ruoyi-modules/ruoyi-erp test
+
+cd ..\plus-ui
+pnpm exec vitest run src\utils\__tests__\erpPaste.test.ts   # 批量粘贴解析 11 项
 ```
 
 ---
@@ -98,11 +124,16 @@ cd vendor\RuoYi-Vue-Plus
 | 文件 | 内容 |
 |---|---|
 | [PROGRESS.md](PROGRESS.md) | **进度、决策、坑、下一步** |
+| [docs/落地差距清单.md](docs/落地差距清单.md) | **完整落地缺口台账（含完成状态，防重复开发）** |
 | [docs/01-环境搭建.md](docs/01-环境搭建.md) | 环境与启动（含实际生效配置） |
 | [docs/03-业务模块说明.md](docs/03-业务模块说明.md) | 表、状态机、事务、接口 |
 | [docs/04-代码生成与前端页面.md](docs/04-代码生成与前端页面.md) | 代码生成器用法、采购订单页面 |
 | [docs/05-权限与测试.md](docs/05-权限与测试.md) | 数据权限、单测、并发 |
 | [docs/06-智能助理骨架与交接单.md](docs/06-智能助理骨架与交接单.md) | 助理现状 + 设计交接单 |
+| [docs/RAG评测基线-2026-11-11.md](docs/RAG评测基线-2026-11-11.md) | **30 题评测集基线数字 + 相关性闸门实测（hit@1 88.9%）** |
+| [docs/sdd/specs/M3-02-RAG评测集/](docs/sdd/specs/M3-02-RAG评测集/spec.md) | 评测集 spec / plan / tasks（done 9/9）+ `scripts/eval_rag.py` |
+| [docs/sdd/specs/M3-03-真实LLM联调/](docs/sdd/specs/M3-03-真实LLM联调/spec.md) | 真实联调 spec + `scripts/eval_e2e.py` |
+| [docs/LLM联调基线-2026-11-11.md](docs/LLM联调基线-2026-11-11.md) | **真机第一版 2/7 + 3 个工具层 bug 根因与修复** |
 | [docs/07-ERP功能对标与建设优先级.md](docs/07-ERP功能对标与建设优先级.md) | 市面调研 + 差距表 |
 | [docs/plans/S1-销售订单与出库.md](docs/plans/S1-销售订单与出库.md) | 下一阶段任务卡 |
 | [assistant/README.md](assistant/README.md) | 助理接口与产物块 |

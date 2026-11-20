@@ -4,17 +4,26 @@
 > 新决策追加到 §4；新完成的模块写进 §3 并附验证方式。
 > 目的：上下文丢失后，任何人（包括未来的我）能在 5 分钟内接着干。
 
-最后更新：**2026-10-31 18:20**
+最后更新：**2026-11-11**
 
 ---
 
 ## 1. 一句话与当前阶段
 
 **在做**：一个自己长期使用的**跨境 ERP**，外加挂在它上面的**业务员智能工作台**（毕设题目）。
-**当前阶段**：**Sprint 1 完成 12/12** —— 采购与销售两条链路全通且有页面，库存流水可追溯，首页看板 + 工作台待办都接真实数据。
-**下一件事**：二选一 ——
-- ERP：按 [ROADMAP](docs/plans/ROADMAP.md) 推进 M2（对账单 / 调拨 / 红冲）
-- 工作台：C-2/C-3（草稿持久化到 Redis、取消生成），然后接 P2 产物协议
+**当前阶段**：**P0 开发项只剩真实 LLM 联调**（2026-11-11 第六轮）——
+M2 六业务模块（红冲 / 批量粘贴 / 双币 / 对账单 / 调拨 / 无单收发货）+ 助理侧设防（汇率 / 权限 5 洞）
++ 工作台闭环（**Redis 草稿 / 取消生成 / 真实 dist/**）全部落地，均有真实 API 验收脚本；
+M3-01 `assistant_workbench_test.py` **38/38 全 OK**、13 组回归零 FAIL；
+**M2-01/03/04/05/06 + M3-01 六个 spec 全部 `done`**。
+**下一步（按优先级，用户要求「功能完全落地后再写开题报告」）**：
+- ① P0-6 真实 LLM 联调（DeepSeek API Key，用户稍后提供）← 下一轮
+- ② M3-4 评测集 / 语料扩充 / 混合检索与对照实验；开题报告等 P0 全部落地后再写
+- ③ **M3-5 开题报告成稿**：尚未开始；学校《2027届本科毕业论文(设计)工作的通知》(2026教89) 已发布，
+  12-01 是外部硬节点，具体截止日以学院进度安排表为准（**不因排在开发之后而拖延确认日期**）
+
+> 完整差距台账见 [docs/落地差距清单.md](docs/落地差距清单.md)。**下一轮按台账推进，禁止重复开发已完成项**；
+> 清单里「平台 API 对接 / 爬虫 / 独立向量库」已判定不做，不要重新捡回来。
 
 ---
 
@@ -79,7 +88,14 @@ cd assistant; .\run.ps1         # 4) 助理（可选）
 | **主数据补字段** | 客户/供应商加地址、税号；仓库补地址（实体早有、表里缺，属修复） | 打印单据已带地址/税号/联系人 |
 | **Excel 导出** | 四张单据按当前筛选导出明细 xlsx（一行一条明细），带数据权限 | 实测 4/4 有效：采购 24 行 / 销售 5 / 入库 11 / 出库 4 |
 | **库存预警页** | 可用量低于安全库存的物料清单，按缺口排序 | 看板 KPI 可点击进入 |
-| **单据红冲（有单）** | 入库/出库已过账单据可红冲：回退库存、回退订单行、刷新状态、留痕（原因+类型） | `scripts/erp_reverse_test.py` **17 项全 OK** |
+| **单据红冲（有单）** | 入库/出库已过账单据可红冲：回退库存、回退订单行、刷新状态、留痕（原因+类型）；2026-11-10 补前端入口、打印状态与权限收敛 | `scripts/erp_reverse_test.py` **30 项全 OK**（AC-1~9/11/12）；`erp_permission_test.py` AC-8 返回 403 |
+| **明细批量粘贴（M2-2）** | 采购/销售订单弹窗支持 Excel TSV/CSV 粘贴明细；表头自动跳过、错误整批拒绝，**不做** Excel 文件导入与错误行回填（D19） | `src/utils/erpPaste.ts` + `vitest` **11 项全 OK**（项目首个前端测试）；`vite build` 产物 po/so 两个 chunk 均含「批量粘贴」 |
+| **双币收口（M2-3）** | so 页面补币种/汇率输入，两个页面按往来单位档案带出币种与上次汇率，外币汇率 ≤1 提交拦截；修正 po 3 张 + so 18 张 USD 单 `rate=1` | `data/sql/fix_exchange_rate.sql`（幂等）+ `scripts/erp_currency_check.py` **8 项全 OK**（含真实 API 抽样）；9 组回归后再复核仍全绿 |
+| **供应商对账单（M2-4 / M2-01）** | `GET /erp/statement/supplier` 按供应商+自然月汇总已过账入库单：原币 × 汇率 = 本位币、按本位币合计、按供应商/币种小计、红冲单不计入、导出 Excel、前端页面 + 打印 | `scripts/erp_statement_test.py` **20 项全 OK**（AC-1~10，含 DB 交叉验证、403、xlsx）；`vite build` 产物含 `statement-*.js`；spec 标 `done` |
+| **库存调拨（M2-5 / M2-05）** | 两张新表 `inv_transfer` / `inv_transfer_item`；草稿不动库存 → 过账一进一出同一事务（`TRANSFER_OUT`/`TRANSFER_IN`）→ 红冲两仓回退（`TRANSFER_REVERSE`）；6 个接口 + 6 个权限点；前端列表/新建（两列批量粘贴）/明细/过账二次确认/红冲/导出/打印 | `scripts/erp_transfer_test.py` **44 项全 OK / exit 0**（含并发行锁、库存不足回滚、403、xlsx、对账 0）；11 组回归零 FAIL；`vitest` 16 项全绿；`vite build` 产物含 `transfer-*.js`；spec 标 `done 12/12` |
+| **无单收发货（M2-04）** | `POST /erp/receipt/unordered`、`POST /erp/shipment/unordered` 两个独立建单接口；`post()` 前置无单早返回分支（只动库存、不碰订单）；红冲复用既有 `reverse()`；列表/打印标「无单」；D1 放开明细 `order_item_id` 可空、D2-B 不加往来单位列 | `scripts/erp_unordered_test.py` **44 项全 OK**（AC-1~11，含 DB 交叉验证/并发/403/xlsx/对账 0）；`erp_reverse_test.py` 补 AC-10 后 39 项全 OK；12 组回归零 FAIL；spec 标 `done` |
+| **助理侧设防（M2-06）** | 后端 `ErpRateRule`（外币必须显式有效汇率）；助理 `auth.py` HS256 验签 + ERP 活跃校验；主数据改按主键精确端点；草稿带真实币种/汇率/本位币/上次值，确认前可改；CORS 白名单、`/audit` 归属、`/debug/tool` 默认关闭、草稿 userId 归属 | `scripts/assistant_guard_test.py` **38 项全 OK / exit 0**（含回归 **50/50**）；`erp_currency_check.py` 8 项全 OK 且外币 rate=1 残留 0；13 组回归零 FAIL；`vite build` 产物含「汇率（确认前可改）」；spec 标 `done` |
+| **工作台闭环（M3-01）** | 草稿从进程内存迁 Redis（`draft_store.py`，SETEX 900s、确认后 DEL、Redis 挂了 fail-closed）；`/chat/stream` 首帧 `meta{runId}` + `POST /chat/cancel`（验签/归属/幂等）真中断并推 `cancelled`、审计写 `intent=cancelled`；前端「取消生成」按钮；**待办沿用 `/erp/dashboard/summary`，不新建 `/erp/workbench/todos`**；真实 `dist/` 已更新 | `scripts/assistant_workbench_test.py` **38/38 全 OK / exit 0**：8002 新进程确认草稿成功（重启不丢）、8003 坏 Redis 503、取消事件 `meta→step_start→cancelled` 无 done、401/403/幂等、`dist` 含「取消生成」；`vendor/plus-ui/dist-backup-20261111` 备份存在；spec `M3-01` 标 `done 11/11` |
 
 ### 3.2 知识库与智能助理
 
@@ -92,7 +108,8 @@ cd assistant; .\run.ps1         # 4) 助理（可选）
 | 草稿闭环 | 草稿 → 确认 → 落库 → 一次性令牌防重放 | `scripts/assistant_draft_test.py` |
 | 审计 | 每次对话落 `ai_audit_log` | `GET /audit/{sessionId}` |
 | **SSE 流式** | `POST /chat/stream` 推 `step_start`/`step_end`/`block`/`done` | `scripts/assistant_sse_test.py` |
-| **三栏工作台** | `views/erp/workbench/index.vue`，接真实 SSE，渲染 6 种产物块 | http://localhost → ERP 管理 → 智能工作台 |
+| **三栏工作台** | `views/erp/workbench/index.vue`，接真实 SSE，渲染 6 种产物块；生成中可「取消生成」（`meta.runId` → `/chat/cancel`） | http://localhost → ERP 管理 → 智能工作台 |
+| **助理侧设防** | 汇率三层设防 / JWT 验签 + ERP 活跃 / 主数据精确端点 / 草稿与审计归属 / CORS 白名单 / 调试端点默认关闭 | `scripts/assistant_guard_test.py` 38 项全 OK；`docs/sdd/specs/M2-06-助理侧设防/` 标 `done` |
 
 ### 3.3 当前数据量
 
@@ -130,6 +147,26 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | D20 | **双币记账**：原币 + 汇率快照 + 本位币，汇总用 `amount_base`；不建汇率表 | ✅ 2026-10-31 |
 | D21 | **单人使用**：权限仅兜底与答辩演示，不做角色定制/字段级隐藏 | ✅ 2026-10-31 |
 | D22 | **成本核算预留**：`inv_stock_log` 记 `unit_cost/amount`，为将来升级移动加权留数据 | ✅ 2026-10-31 |
+| D23 | **红冲权限按 spec §8 收敛**：只保留库中已有的 85/86 两个权限点，撤销 test1/test2 测试角色授权，并把库状态固化进 `data/sql/erp_reverse_menu.sql` | ✅ 2026-11-10 |
+| D24 | **回归脚本建单显式传 `currency:'CNY', exchangeRate:1`**：客户档案全是外币，不传就会每张落 USD+rate=1，跑一次回归重新污染数据 | ✅ 2026-11-10 |
+| D25 | 汇率必填规则落在**前端**（po/so 页面），本轮不动 Java；后端与助理草稿链路仍可绕过，用 `erp_currency_check.py` 守门，后端设防列入下一轮 | ✅ 2026-11-10 |
+| D26 | **调拨是独立单据**（`inv_transfer`，两仓一进一出同一事务），不复用采购入库+销售出库，避免污染对账单金额；不做审批流，过账/红冲只在前端二次确认（关闭需求基线 §5 待决项 3） | ✅ 2026-11-10 |
+| D27 | **写操作必须锁单据行**：`post()`/`reverse()` 用 `selectByIdForUpdate` 与库存行锁配合，防止并发重复过账双扣（`erp_transfer_test.py#concurrency` 实测恰好 1 次成功） | ✅ 2026-11-10 |
+| D28 | **助理主数据查询一律按主键精确端点**：列表接口的 `supplierId`/`itemId` 过滤实测不生效（返回全表首行），禁止用 `list?...Id=` 再取 `rows[0]` | ✅ 2026-11-11 |
+| D29 | **外币汇率口径三处统一**：最终币种非 CNY 时必须显式传汇率且 `>0`、`≠1`；CNY 缺省按 1。后端 `ErpRateRule` / 助理 `normalize_rate()` / 守门脚本同一口径；`lastRate` 只作参考不自动采用 | ✅ 2026-11-11 |
+| D30 | **助理鉴权双层**：本地 HS256 验签（零成本挡伪造）+ ERP 活跃校验（Sa-Token JWT 无 `exp`，挡过期/踢下线），结果缓存 30 秒；ERP 不可用时 fail-closed | ✅ 2026-11-11 |
+| D31 | **调试端点默认不存在**：`/debug/tool/{name}` 仅 `ENABLE_DEBUG_TOOLS=1` 时开放且强制验签；不新增权限点（D21 单人自用） | ✅ 2026-11-11 |
+| D32 | **草稿只存 Redis，不做内存双写**：`erp-ai:draft:<token>` + SETEX，确认后 DEL；Redis 不可用 fail-closed（503/明确报错），禁止静默降级 | ✅ 2026-11-11 |
+| D33 | **取消生成 = runId 注册表 + 先推事件再 cancel**：`/chat/cancel` 验签+归属+幂等；只做单实例，不做 Redis pub/sub；取消审计写 `intent=cancelled`、不写 reply | ✅ 2026-11-11 |
+| D34 | **待办不新建 `/erp/workbench/todos`**：现有 `/erp/dashboard/summary` 已够用，台账早期描述属重复开发，已修正 | ✅ 2026-11-11 |
+| D35 | **相关性闸门用「命中词元数」而非绝对分数**：实测库外题 3.9 分高于合法题 2.13，覆盖率也重叠（A2=F2=0.20）；改按不同 2-gram 命中数 <2 判 weak，**只标记不丢结果**（recall@5 保持 100%） | ✅ 2026-11-11 |
+| D36 | **评测只测检索层，端到端归 P0-6**：mock 是固定链路，硬算工具选择准确率属虚标；E 类 7 题显式 SKIP 并打原因，Key 到位后在同一题库补测 | ✅ 2026-11-11 |
+| D37 | **`llm=mock` 时端到端脚本直接拒绝运行**（`eval_e2e.py` 读 `/health` 判闸门，EXIT=1）：7 题在 mock 下必然全过（mock 只调 `search_docs`），不设闸门就是又一个永远绿的假门槛 | ✅ 2026-11-11 |
+| D38 | **Key 只走环境变量，不创建 `.env`**：`config.py` 加可选 `load_dotenv`（缺包/缺文件静默、不覆盖已有变量），`.gitignore` 忽略 `.env*` 并放行模板；换机器用 `.env.example` 复制，本机仍临时注入 | ✅ 2026-11-11 |
+| D39 | **主数据「编号」一律先当主键 ID 解析**：实测 `supplierName=3000001`、`itemCode=1000001` 都返回 0 行（只匹配名称/编码），而用户和模型口中给的编号是主键 ID。新增 `_resolve_supplier`/`_resolve_item`：纯数字先走 `/erp/{supplier,item}/{id}` 精确端点，失败再退回列表模糊 | ✅ 2026-11-11 |
+| D40 | **指标必须与库交叉验证，不能只验「工具选对」**：E4 第一版判 ✅ 但数字是错的（`purchase_amount` 收 `period` 却从不过滤）；`overdue_orders` 过滤 `status=2`（部分入库）且 `"" < today` 恒真，一度返回 0/74 单（真值 4）。修后新增 `assistant_tool_contract_test.py` 16 项与 MySQL 逐项对齐，并入回归（52/52） | ✅ 2026-11-11 |
+| D41 | **判分器本身也要被测，数字必须独立成数**：`str(4) in reply` 会把「账期 45 天」判成命中「4 单」，属于**假绿**；新增 `num_hit()`（前后不紧邻数字/小数点/逗号，且容忍 `1.86 万元` 写法）+ `eval_grader_test.py` **23 项**离线自测（含「真值取不到必须判失败，不许跳过」）。另发现第 4 个工具 bug：**默认分页 20 条**导致 4 张逾期单一张都不在样本内（详见基线 §3.5），已用 `overdue_only` 全量扫描 + `truncated/note` 透明化 + `statusLabel` 中文化修复 | ✅ 2026-11-11 |
+| D42 | **工具要交「口径算好的数」，不要把原始行丢给模型自己算**：`query_stock` 原来只回多仓原始行（`qty` 还是字符串），模型要么自己加、要么只报某一行，而账面 2763 / 锁定 70 / **可用 2693** 是三个数；现直接算 `qtyTotal/lockedTotal/availableTotal` + `byWarehouse`，提示词与判分同步（账面或可用任一对即可）。另 `query_order_detail` 的 `orderNo` 是模糊匹配，`PO2026` 会命中任意一张且零提示 → 加 `matchedBy=exact/fuzzy` + 候选清单 + 前端提示。契约测试 **41/41**、判分器 **26/26**、`assistant_workbench_test.py` **39/39**（含 5 个子脚本），见基线 §3.6 | ✅ 2026-11-11 |
 
 > D17–D21 来自 2026-10-31 的「需求重推」（5 轮交互），整合结论见
 > [docs/需求基线.md](docs/需求基线.md)，是后续所有 SDD spec 的上位约束。
@@ -163,12 +200,32 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | **手写菜单导致白屏** | 直接 INSERT `sys_menu` 时把 `is_frame`/`is_cache` 写成 `1`/`0`（应为 `'N'`/`'Y'`），服务端就不会给一级目录补 `/`，路由 path 变成 `erp`，Vue Router 加顶级相对路径直接抛错 → **登录后白屏，控制台只有 VUE_ROUTER_R0010/R0011** | 菜单 SQL 里 `is_frame='N'`、`is_cache='Y'`；一级目录 `path` 不带 `/`，让服务端补 |
 | **页面只能单根节点** | 往页面模板末尾加组件，报 `存在多个根节点: <div> <DocPrint>`，页面 500 | RuoYi 用 `<transition>` 包裹路由组件，模板必须**只有一个根元素**；新组件要放进根 `<div>` 内部 |
 | **打印时单据被隐藏** | `@media print` 里对 `.el-overlay-dialog` 用了 `display:none`，结果单据本身也没了 | 祖先元素只能用 `visibility:hidden`（子元素可覆盖回 visible），并重置 overlay/dialog 为 `position:static` |
+| **后端端口被环境变量覆盖** | 本机注入 `SERVER__PORT=60211`，Spring Boot 把 8080 覆盖成 60211，而该端口已被别的服务占用 → `Port 60211 was already in use` | 启动显式带 `--server.port=8080` 或 `unset SERVER__PORT`；`deploy/rebuild-backend.ps1` 没带该参数，在此环境下会启动失败 |
+| **验收脚本被 HTTP 代理拦截** | 环境有 `http_proxy=127.0.0.1:60227`，urllib 请求本机 8080 也走代理 | 运行前 `env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY python scripts/xxx.py` |
+| **测试脚本用错 Python，子实例静默起不来** | `assistant_workbench_test.py` 会自起 8002/8003 两个子实例，用的是 `sys.executable`。用工作区自带 Python 3.13.14 跑时，`assistant/libs` 里的 `pydantic_core` 是给 dsh Python 编的 → 子进程 import 就崩，表现为「前置：8002 实例启动 FAIL」+ 一连串 404/拒绝连接，**看着像代码坏了，其实跑错解释器** | 统一用服务同款解释器：`C:\Users\zhanghan\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`（`run.ps1` / `llm_eval.ps1` 里的 `$py` 就是它）；另注意跑之前 8000 实例要带 `ENABLE_DEBUG_TOOLS=1`，否则 `/debug/tool` 一律 404 |
+| **库里有权限、脚本里没有** | 红冲权限 85/86 于 10-31 手工入库且误授测试角色，SQL 脚本无记录 → 本轮重复新建 91/92，AC-8 验不过 | 已清理重复项并按 spec 收敛；`data/sql/erp_reverse_menu.sql` 固化。属 P0-2「数据库迁移无版本化」的具体案例 |
+| **pnpm build:prod 被安全删除保护拦截** | Vite 清空 `dist/assets` 时一次删 387 个文件，超过环境阈值 → `SAFE_DELETE_BULK_CONFIRM_REQUIRED`（不是代码错） | 构建到**全新的空目录**：`pnpm exec vite build --mode production --outDir dist-<版本>`，成功后用 `mv`（改名，不是删除）交换成 `dist`；旧目录先留着，攒够一次由人工清理。**不要在 dist 上原地重建**，否则会像之前那样 626 文件 / 18M 混着四轮旧产物 |
+| **外币单汇率普遍是 1** | `md_customer` 5 个客户全是 USD/EUR/GBP，`SalesOrderService` 按档案带出币种且 `exchangeRate` 缺省 1；`so/index.vue` 原本连汇率输入框都没有 → 18 张销售单全 USD+rate=1（需求基线只记了 5 张，实测 18 张） | 前端补币种/汇率字段并拦截；历史数据用 `fix_exchange_rate.sql` 按 7.12 重算；回归脚本显式传本币 |
+| **并发脚本假绿** | `erp_shipment_concurrency_test.py` 固定出库 100，前序回归消耗库存后审核失败 → 静默 `return`，`exit=0` 却一条断言都没跑 | 改为按当前可用量动态取数量 + 前提不满足显式 FAIL + `sys.exit(1)`；修后 6 项全 OK |
+| **对账单红冲净额双扣** | 红冲是把同一张单状态 `1→2`，不是新增负单；把该行金额取负 → `+100` 变 `-100`，合计 812 掉到 612（正确应是 712） | 红冲行保留可追溯但金额置 0、所有汇总跳过；spec FR-4 / AC-3 / plan 决策 3 按实测改正，**不靠改断言硬凑** |
+| **测试夹具 bigint 溢出** | 无单入库夹具用 `9900000000000000000` 作主键，超过 `bigint` 有符号上限 → MySQL 1264 | 改用 `9000000000000000000 + 时间戳`；夹具在 `finally` 删除，不留残余 |
+| **并发脚本依赖人工补库存** | 物料 `1000012` 库存被前序回归耗尽后，动态数量版显式 FAIL「请先补库存」，脚本不可反复运行 | 改为自动走正规采购入库链路补 100（不直接 UPDATE `inv_stock`，否则 `/erp/stock/check` 不为 0），修后 6 项全 OK |
 
 ---
 
 ## 6. 下一步（按顺序，不要跳）
 
-### Sprint 1 · 主链闭环（P0）— 🔄 进行中（5/12）
+> **2026-11-11 第六轮更新**：M2-1 红冲、M2-2 批量粘贴、M2-3 双币、M2-4 对账单、M2-5 调拨、
+> **M2-04 无单收发货**、**M2-06 助理侧设防**、**M3-01 工作台闭环** 均已完成
+> （验证见 §3.1 与 [落地差距清单 §9/§10/§11](docs/落地差距清单.md)）。
+> P0 开发项只剩 **P0-6 真实 LLM 联调**（需 DeepSeek API Key），之后是 M3-4 评测集与对照实验；
+> 待办沿用 `/erp/dashboard/summary`，不新建 `/erp/workbench/todos`。
+> 用户明确要求**先把功能完全落地，再写开题报告**；但 12-01 是外部硬节点，学院截止日仍需单独确认。
+> 完整清单与状态见 [docs/落地差距清单.md](docs/落地差距清单.md)。
+
+### Sprint 1 · 主链闭环（P0）— ✅ 已完成（12/12，2026-11-10 核对）
+
+> 原表停在「5/12 进行中」，与 §1、§3.1 的完成记录自相矛盾。本轮按 §3.1 实测记录与七组回归结果逐条校正。
 
 详见 [docs/plans/S1-销售订单与出库.md](docs/plans/S1-销售订单与出库.md)
 
@@ -179,13 +236,13 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | 3 | 客户主数据 CRUD（代码生成器） | ✅ | 5 条种子客户，菜单已挂 |
 | 4 | 实体 / 枚举 / Mapper（SoOrder、SoOrderItem、SoShipment、SoShipmentItem） | ✅ | 77 个源文件编译通过 |
 | 5 | `SalesOrderService`：create / audit / close / query | ✅ | 审核即占库存，关闭即释放 |
-| 6 | `SalesShipmentService`：create / post | ⬜ | **下一步** |
-| 7 | Controller + 权限菜单 | 🟡 | 销售订单已完成；出库单待做 |
-| 8 | 前端销售订单页面 | ⬜ | 复制 `views/erp/po/` 改造 |
-| 9 | 端到端脚本 | 🟡 | 销售订单已覆盖，出库部分待补 |
-| 10 | 并发：两单抢同一订单行 | ⬜ | |
+| 6 | `SalesShipmentService`：create / post | ✅ | `erp_shipment_test.py` 17 项 OK |
+| 7 | Controller + 权限菜单 | ✅ | 销售订单、出库单 Controller 与菜单齐备 |
+| 8 | 前端销售订单页面 | ✅ | `views/erp/so/`、`views/erp/shipment/` |
+| 9 | 端到端脚本 | ✅ | `erp_so_test.py` + `erp_shipment_test.py` |
+| 10 | 并发：两单抢同一订单行 | ✅ | `erp_shipment_concurrency_test.py` 6 项 OK |
 | 11 | 数据权限 | ✅ | `so_order` 已加（列表 + 详情） |
-| 12 | 回归：采购链路 + 库存对账 | 🟡 | 对账 0；采购回归待跑 |
+| 12 | 回归：采购链路 + 库存对账 | ✅ | 2026-11-10 七组回归全绿，`/erp/stock/check` = 0 |
 
 **已验证**（`scripts/erp_so_test.py`，2026-10-18）：
 
@@ -220,11 +277,11 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
   - 右栏 产物组（最多展开 3 组、超 10 组丢弃）+ 渲染 `table/citation_list/citation/kpi/draft/text`
   - 草稿「确认」走 `/draft/confirm`，带一次性令牌
 - ⏳ 待发：P2 产物协议 / P3 Agent 规划 / P5 检索方案
-- **剩余 3 个后端能力**（按顺序）：
-  1. 草稿持久化到 Redis（否则「待确认草稿」进不了待办）
-  2. 待办聚合接口 `GET /erp/workbench/todos`
-  3. 取消生成（FastAPI 监听 disconnect）
-- 已知不足：左栏待办计数目前是占位 `—`，等 C-2；「最近对象」没持久化，刷新即丢
+- ✅ **原列的 3 个后端能力已全部收口（2026-11-11 M3-01）**：
+  1. 草稿持久化到 Redis —— `assistant/app/draft_store.py`（SETEX 900s，fail-closed）
+  2. 待办聚合 —— **不新建** `/erp/workbench/todos`，沿用 `GET /erp/dashboard/summary`（见 D34）
+  3. 取消生成 —— 服务端 `POST /chat/cancel` + 首帧 `meta{runId}`，真中断并推 `cancelled`
+- 已知不足：「最近对象」没持久化，刷新即丢（低优先级）；左栏待办已接真实 summary，不再是占位
 
 ---
 
@@ -261,7 +318,12 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | [docs/需求基线.md](docs/需求基线.md) | **需求基线 v1：五条关键口径 + 做/不做清单（上位约束）** |
 | [docs/基建体检-2026-10-31.md](docs/基建体检-2026-10-31.md) | **基建体检：版本控制/迁移/编排三大欠账 + 修复顺序** |
 | [docs/vendor-versions.md](docs/vendor-versions.md) | **三仓库版本锚点（后端/前端 commit + 恢复方法）** |
-| [docs/design/M2-04-无单收发货.md](docs/design/M2-04-无单收发货.md) | **无单收发货设计（方案 B，含 D1/D2 待确认项）** |
+| [docs/design/M2-04-无单收发货.md](docs/design/M2-04-无单收发货.md) | **无单收发货设计（方案 B；D1/D2 已于 2026-11-11 定案并落地）** |
 | [docs/sdd/README.md](docs/sdd/README.md) | **SDD 开发规范：三层产物、状态机、五条硬规则** |
 | [docs/sdd/specs/M2-03-单据红冲/](docs/sdd/specs/M2-03-单据红冲/) | **SDD 样板：红冲的 spec / plan / tasks** |
+| [docs/sdd/specs/M2-05-库存调拨/](docs/sdd/specs/M2-05-库存调拨/) | **库存调拨 spec / plan / tasks（done 12/12）+ 验收脚本 `scripts/erp_transfer_test.py`** |
+| [docs/sdd/specs/M2-04-无单收发货/](docs/sdd/specs/M2-04-无单收发货/) | **无单收发货 spec / plan / tasks（done 12/12）+ 验收脚本 `scripts/erp_unordered_test.py`** |
+| [docs/sdd/specs/M2-06-助理侧设防/](docs/sdd/specs/M2-06-助理侧设防/) | **助理侧设防 spec / plan / tasks（done）+ 验收脚本 `scripts/assistant_guard_test.py`（含实测证据与 5 项设计决策）** |
+| [docs/sdd/specs/M3-01-工作台闭环/](docs/sdd/specs/M3-01-工作台闭环/) | **工作台闭环 spec / plan / tasks（done 11/11）+ 验收脚本 `scripts/assistant_workbench_test.py`（Redis 草稿 / 取消生成 / dist 更新）** |
+| [docs/落地差距清单.md](docs/落地差距清单.md) | **防重复开发台账：每次开工前先读，P0/P1 状态 + 下一轮顺序** |
 | [assistant/README.md](assistant/README.md) | 助理服务接口与产物块 |
