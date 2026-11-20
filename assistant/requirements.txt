@@ -1,0 +1,16 @@
+# 智能助理运行时依赖
+#
+# 版本按本机 assistant/libs/ 实际 vendored 的发行版锁定（2026-11-11 实测），
+# 不是凭印象写的。安装（离线同样适用）：
+#   python -m pip install --target .\libs -r requirements.txt
+#
+# 注：只列直接依赖；starlette / anyio / h11 / httpcore 等由上面这些包带入。
+# 升级前先跑 scripts/assistant_workbench_test.py --with-regression 回归。
+
+fastapi==0.143.3
+uvicorn==0.54.0
+httpx==0.28.1
+pydantic==2.14.1
+PyMySQL==1.2.3
+redis==8.1.0
+python-dotenv==1.2.4

@@ -1,14 +1,19 @@
 ﻿# 启动智能助理服务
 #
-# 依赖说明：本项目的 Python 依赖装在 C:\Users\zhanghan\erp-assistant\libs
-# 原因：工作区目录有一条「Everyone 拒绝删除子目录」的 ACL，pip 的安装流程
-#       需要删除临时子目录，装在工作区里必然失败。
-# 重新安装依赖：
-#   python -m pip install --target C:\Users\zhanghan\erp-assistant\libs fastapi uvicorn httpx pymysql python-dotenv
+# 依赖说明：依赖 vendored 在本文件同级的 libs/ 目录（见 requirements.txt）。
+# 重新安装依赖（离线可用）：
+#   python -m pip install --target .\libs -r requirements.txt
+#
+# LLM Key：默认不落盘。启动前在当前会话注入，例如
+#   $env:DEEPSEEK_API_KEY="sk-..."     # 关掉窗口即失效
+# 换机器/长期开发可复制 .env.example 为 .env（已在 .gitignore 中），启动时自动加载。
+#
+# 注意：旧版脚本把 libs 写死在 C:\Users\zhanghan\erp-assistant\libs，
+#       那个目录缺 redis，按旧脚本启动会 import redis 失败，已改为相对路径。
 
 $ErrorActionPreference = "Stop"
 
-$lib = "C:\Users\zhanghan\erp-assistant\libs"
+$lib = Join-Path $PSScriptRoot "libs"
 $py  = "C:\Users\zhanghan\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe"
 
 if (-not (Test-Path $lib)) {

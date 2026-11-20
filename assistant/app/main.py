@@ -2,33 +2,38 @@
 
 路由：
   GET  /health          健康检查（DB + ERP + LLM 状态）
-  GET  /tools           工具清单（调试用）
+  GET  /tools           工具清单（调试用，只读 schema）
   POST /chat            主入口：问题 → 工具链 → 回复 + 产物块
+  POST /chat/stream     SSE 版对话（首帧 meta 带 runId）
+  POST /chat/cancel     主动取消生成（验签 + 归属校验）
   POST /draft/confirm   确认草稿 → 落库（透传用户 token 调 ERP 接口）
-  GET  /audit/{session} 查询某会话的审计记录
+  GET  /audit/{session} 查询某会话的审计记录（按用户归属）
+  POST /debug/tool/{name} 调试直连工具（默认关闭）
+
+M2-06：所有带 token 的入口统一走 auth.verify_token（HS256 验签 + ERP 活跃校验）。
 """
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 import time
+import uuid
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import agent, audit, config, db, tools
-from .tools import ToolContext, ToolError
+from . import agent, audit, auth, config, db, draft_store, tools
+from .tools import ToolContext
 
 app = FastAPI(title="ERP 智能助理", version="0.1.0")
 
-# 本地前后端分离（前端 80，助理 8000），开发期放开跨域
+# 单人自用 + 本机前后端分离：只允许白名单源，不再放开 *
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=config.ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -44,28 +49,49 @@ class ChatRequest(BaseModel):
     token: str
     session_id: str = Field("", alias="sessionId")
     history: list[dict] = Field(default_factory=list)
+    # M3-01 验收钩子：仅在 ENABLE_DEBUG_TOOLS=1 时生效，制造可取消窗口
+    step_delay_ms: int = Field(0, alias="stepDelayMs")
+
+
+class CancelRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    token: str
+    run_id: str = Field(alias="runId")
 
 
 class ConfirmRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     token: str
     draft_token: str = Field(alias="draftToken")
+    # 确认前可人工改一次汇率；不传则用草稿里的值
+    exchange_rate: float | None = Field(None, alias="exchangeRate")
+
+
+class ToolCallRequest(BaseModel):
+    token: str
+    args: dict = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------- 工具方法
 
-def decode_user(token: str) -> tuple[int | None, int | None]:
-    """从 RuoYi 的 JWT 里解出 userId / deptId（仅用于审计展示，不做鉴权）。"""
-    try:
-        payload = token.split(".")[1]
-        payload += "=" * (-len(payload) % 4)
-        data = json.loads(base64.urlsafe_b64decode(payload))
-        return int(data.get("userId") or 0) or None, int(data.get("deptId") or 0) or None
-    except Exception:  # noqa: BLE001
-        return None, None
+async def require_user(token: str) -> dict:
+    """验签 + ERP 活跃校验；失败一律 401，不允许降级为「未登录也能用」。"""
+    payload = await auth.verify_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="登录状态无效或已失效，请重新登录")
+    return payload
 
 
 def new_session_id() -> str:
     return f"s{int(time.time() * 1000)}"
+
+
+# M3-01：进行中的 SSE 生成任务（单实例内有效，run 结束即从字典移除）
+# 结构：{runId: {task, queue, userId, sessionId, question, started, cancelled}}
+ACTIVE_RUNS: dict[str, dict] = {}
+END_MARKER = {"type": "__end__"}
 
 
 def _sse(event: dict) -> str:
@@ -90,18 +116,37 @@ def _write_audit(session_id: str, question: str, user_id, dept_id, outcome: dict
     )
 
 
+def _write_cancel_audit(session_id: str, question: str, user_id, dept_id, started: float) -> int:
+    """M3-01：取消也留痕，但不写「没发生过的回答」。"""
+    return audit.write(
+        session_id=session_id,
+        user_id=user_id,
+        dept_id=dept_id,
+        question=question,
+        intent="cancelled",
+        tool_trace=[],
+        blocks=[],
+        answer="",
+        latency_ms=int((time.time() - started) * 1000),
+        token_in=0,
+        token_out=0,
+    )
+
+
 # ---------------------------------------------------------------- 路由
 
 @app.get("/health")
 async def health() -> dict:
-    result = {"service": "ok", "db": "unknown", "erp": "unknown", "llm": "mock"}
+    result = {"service": "ok", "db": "unknown", "erp": "unknown", "llm": "mock",
+              "draftStore": "redis(ok)" if draft_store.ping() else "error"}
     try:
         row = db.query("select count(*) as c from kb_chunk")
         result["db"] = f"ok ({row[0]['c']} chunks)"
     except Exception as exc:  # noqa: BLE001
         result["db"] = f"error: {exc}"
     try:
-        async with httpx.AsyncClient(base_url=config.ERP_BASE_URL, timeout=5) as client:
+        async with httpx.AsyncClient(base_url=config.ERP_BASE_URL, timeout=5,
+                                     trust_env=False) as client:
             resp = await client.get("/")
         result["erp"] = f"ok ({resp.status_code})"
     except Exception as exc:  # noqa: BLE001
@@ -120,8 +165,9 @@ async def chat(req: ChatRequest) -> dict:
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="question 不能为空")
 
+    payload = await require_user(req.token)
     session_id = req.session_id or new_session_id()
-    user_id, dept_id = decode_user(req.token)
+    user_id, dept_id = auth.user_id(payload), auth.dept_id(payload)
     ctx = ToolContext(token=req.token, user_id=user_id, session_id=session_id)
 
     outcome = await agent.run(session_id, req.question.strip(), ctx, req.history)
@@ -134,44 +180,63 @@ async def chat(req: ChatRequest) -> dict:
 async def chat_stream(req: ChatRequest) -> StreamingResponse:
     """SSE 版对话：边执行边推送工具进度与产物块。
 
-    事件类型：
+    事件类型（M3-01 新增 meta / cancelled）：
+      meta        {"type","runId","sessionId"}  ← 首帧，前端拿到 runId 才能取消
       step_start  {"type","tool","args"}
       step_end    {"type","tool","status","ms"}
       block       {"type","block":{...}}
-      done        {"type","reply","blocks","trace","sessionId","auditId"}
+      cancelled   {"type","runId","message"}
+      done        {"type","reply","blocks","trace","sessionId","auditId","runId"}
       error       {"type","message"}
     """
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="question 不能为空")
 
+    payload = await require_user(req.token)
     session_id = req.session_id or new_session_id()
-    user_id, dept_id = decode_user(req.token)
+    user_id, dept_id = auth.user_id(payload), auth.dept_id(payload)
     ctx = ToolContext(token=req.token, user_id=user_id, session_id=session_id)
     question = req.question.strip()
+    run_id = uuid.uuid4().hex
+    started = time.time()
+    # 生产恒为 0；只有本地 debug 实例 + 显式 stepDelayMs 才制造延迟窗口
+    step_delay = (req.step_delay_ms / 1000.0
+                  if config.ENABLE_DEBUG_TOOLS and req.step_delay_ms > 0 else 0.0)
 
     queue: asyncio.Queue = asyncio.Queue()
-    end_marker = {"type": "__end__"}
 
     async def emit(event: dict) -> None:
         await queue.put(event)
 
     async def runner() -> dict:
         try:
-            return await agent.run(session_id, question, ctx, req.history, emit=emit)
+            return await agent.run(session_id, question, ctx, req.history,
+                                   emit=emit, step_delay=step_delay)
         finally:
-            await queue.put(end_marker)
+            # put_nowait：任务被取消时 finally 里的 await 可能再次被中断
+            queue.put_nowait(END_MARKER)
 
     async def generator():
         task = asyncio.create_task(runner())
+        ACTIVE_RUNS[run_id] = {
+            "task": task, "queue": queue,
+            "userId": user_id, "sessionId": session_id,
+            "question": question, "started": started, "cancelled": False,
+        }
         try:
+            yield _sse({"type": "meta", "runId": run_id, "sessionId": session_id})
             while True:
                 event = await queue.get()
-                if event is end_marker:
+                if event is END_MARKER:
                     break
                 yield _sse(event)
 
             try:
                 outcome = await task
+            except asyncio.CancelledError:
+                # 服务端真中断：cancelled 事件已由 /chat/cancel 推入队列，这里只补审计
+                _write_cancel_audit(session_id, question, user_id, dept_id, started)
+                return
             except Exception as exc:  # noqa: BLE001
                 yield _sse({"type": "error", "message": f"执行失败：{exc}"})
                 return
@@ -181,11 +246,13 @@ async def chat_stream(req: ChatRequest) -> StreamingResponse:
                 "type": "done",
                 "sessionId": session_id,
                 "auditId": audit_id,
+                "runId": run_id,
                 "reply": outcome["reply"],
                 "blocks": outcome["blocks"],
                 "trace": outcome["trace"],
             })
         finally:
+            ACTIVE_RUNS.pop(run_id, None)
             if not task.done():
                 task.cancel()
 
@@ -196,21 +263,64 @@ async def chat_stream(req: ChatRequest) -> StreamingResponse:
     )
 
 
+@app.post("/chat/cancel")
+async def cancel_run(req: CancelRequest) -> dict:
+    """M3-01：主动取消生成。验签 + 归属校验，重复取消幂等。"""
+    payload = await require_user(req.token)
+    entry = ACTIVE_RUNS.get(req.run_id)
+    if not entry or entry["task"].done():
+        return {"ok": True, "runId": req.run_id, "status": "finished"}
+
+    caller = auth.user_id(payload)
+    if entry["userId"] != caller and not auth.is_admin(payload):
+        raise HTTPException(status_code=403, detail="无法取消其他用户的生成任务")
+
+    entry["cancelled"] = True
+    # 先推事件再 cancel：保证前端一定收到 cancelled，不依赖被取消任务的 finally
+    entry["queue"].put_nowait({
+        "type": "cancelled", "runId": req.run_id,
+        "message": "已取消生成，未产生回复",
+    })
+    entry["queue"].put_nowait(END_MARKER)
+    entry["task"].cancel()
+    return {"ok": True, "runId": req.run_id, "status": "cancelling"}
+
+
 @app.post("/draft/confirm")
 async def confirm(req: ConfirmRequest) -> dict:
-    draft = tools.take_draft(req.draft_token)
+    payload = await require_user(req.token)
+    user_id = auth.user_id(payload)
+
+    # M3-01：草稿来自 Redis；存储不可用必须 503，不能当成「草稿不存在」静默吞掉
+    try:
+        draft = tools.take_draft(req.draft_token)
+    except tools.ToolError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     if not draft:
         raise HTTPException(status_code=404, detail="草稿不存在或已过期")
     if draft.get("expires_in") and time.time() - draft["created_at"] > draft["expires_in"]:
         tools.drop_draft(req.draft_token)
         raise HTTPException(status_code=410, detail="草稿已过期，请重新生成")
 
-    payload = {
+    # 归属校验：别人的草稿不能用我的 token 确认；不匹配时不消费草稿
+    owner = draft.get("userId")
+    if owner is not None and owner != user_id and not auth.is_admin(payload):
+        raise HTTPException(status_code=403, detail="草稿不属于当前用户，无法确认")
+
+    # 汇率：草稿自带，允许确认前人工改一次；与后端 ErpRateRule 同口径
+    try:
+        rate = tools.normalize_rate(draft.get("currency"),
+                                    draft.get("exchangeRate") if req.exchange_rate is None
+                                    else req.exchange_rate)
+    except tools.ToolError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    payload_erp = {
         "supplierId": draft["supplierId"],
         "orderDate": draft["orderDate"],
         "expectDate": draft.get("expectDate"),
         "currency": draft["currency"],
-        "exchangeRate": 1,
+        "exchangeRate": rate,
         "remark": "由智能助理生成（已人工确认）",
         "items": [
             {"itemId": i["itemId"], "qty": i["qty"], "price": i["price"]}
@@ -218,38 +328,49 @@ async def confirm(req: ConfirmRequest) -> dict:
         ],
     }
     headers = {"Authorization": f"Bearer {req.token}", "clientid": config.ERP_CLIENT_ID}
-    async with httpx.AsyncClient(base_url=config.ERP_BASE_URL, timeout=20) as client:
-        resp = await client.post("/erp/po", json=payload, headers=headers)
+    async with httpx.AsyncClient(base_url=config.ERP_BASE_URL, timeout=20,
+                                 trust_env=False) as client:
+        resp = await client.post("/erp/po", json=payload_erp, headers=headers)
     body = resp.json()
     if body.get("code") != 200:
-        raise ToolError(body.get("msg") or "落库失败")
+        raise HTTPException(status_code=400, detail=body.get("msg") or "落库失败")
 
-    tools.drop_draft(req.draft_token)
-    return {"orderId": body.get("data"), "message": "采购订单已创建（草稿状态）"}
+    try:
+        tools.drop_draft(req.draft_token)
+    except tools.ToolError as exc:
+        raise HTTPException(status_code=503, detail=f"订单已创建，但草稿清理失败：{exc}") from exc
+    return {"orderId": body.get("data"), "message": "采购订单已创建（草稿状态）",
+            "exchangeRate": rate}
 
 
 @app.get("/audit/{session_id}")
-async def list_audit(session_id: str) -> dict:
-    rows = db.query(
-        """select id, session_id, user_id, question, intent, tool_name, latency_ms,
-                  token_in, token_out, is_denied, create_time
-           from ai_audit_log where session_id = %s order by create_time desc limit 50""",
-        (session_id,),
-    )
-    return {"rows": rows}
+async def list_audit(session_id: str, request: Request) -> dict:
+    token = request.query_params.get("token") or ""
+    if not token:
+        auth_header = request.headers.get("Authorization") or ""
+        token = auth_header[7:] if auth_header.lower().startswith("bearer ") else ""
+    payload = await require_user(token)
 
-
-class ToolCallRequest(BaseModel):
-    token: str
-    args: dict = Field(default_factory=dict)
+    params: list = [session_id]
+    sql = ("select id, session_id, user_id, question, intent, tool_name, latency_ms, "
+           "       token_in, token_out, is_denied, create_time "
+           "  from ai_audit_log where session_id = %s")
+    if not auth.is_admin(payload):
+        uid = auth.user_id(payload)
+        sql += " and user_id = %s"
+        params.append(uid)
+    sql += " order by create_time desc limit 50"
+    return {"rows": db.query(sql, tuple(params))}
 
 
 @app.post("/debug/tool/{name}")
 async def debug_tool(name: str, req: ToolCallRequest) -> dict:
-    """调试用：直接调用单个工具（绕过模型），便于联调和演示。"""
-    ctx = ToolContext(token=req.token, user_id=decode_user(req.token)[0], session_id="debug")
+    """调试用：直接调用单个工具（绕过模型）。默认关闭；开启后仍强制验签。"""
+    if not config.ENABLE_DEBUG_TOOLS:
+        raise HTTPException(status_code=404, detail="调试端点已关闭（ENABLE_DEBUG_TOOLS=0）")
+    payload = await require_user(req.token)
+    ctx = ToolContext(token=req.token, user_id=auth.user_id(payload), session_id="debug")
     try:
         return {"ok": True, "result": await tools.dispatch(name, req.args, ctx)}
-    except ToolError as exc:
+    except tools.ToolError as exc:
         return {"ok": False, "error": str(exc)}
-

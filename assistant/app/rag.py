@@ -24,9 +24,37 @@ class Hit:
     anchor: str
     score: float
     snippet: str
+    matched_terms: int = 0
+    confidence: str = "strong"
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+# ---------------------------------------------------------------- 相关性闸门
+#
+# 问题背景（2026-11-11 评测实测）：ngram 是字面匹配，一个 2-gram 撞词就能拿到
+# 不为 0 的 BM25 分——「人民法院」撞「人民币汇率」、「补货流程」撞「注册流程」、
+# 「申请准入」撞「CE 认证怎么申请」。这类命中给模型当依据就会编答案。
+#
+# 因此不按绝对分数过滤（实测分数不可比：无关题 3.9 高于合法题 2.13），
+# 改用「命中了几个不同的查询词元」；不足 MIN_MATCH_TERMS 只打 confidence=weak，
+# **不丢召回**，由 SYSTEM_PROMPT 要求模型据 weak 说明查不到。
+
+_STOP_CHARS = set("的了吗呢是在和与及或我你他她它们这那个一不有要请问下给多少怎么什么哪些哪个如何为什么可以需要应该把被对从向就还也都而但")
+
+MIN_MATCH_TERMS = 2
+
+
+def query_terms(query: str) -> set[str]:
+    """查询切 2-gram（与 MySQL ngram_token_size=2 对齐），去掉含虚词的噪声词元。"""
+    text = "".join(ch for ch in (query or "") if ch.isalnum() or ch == ".")
+    grams = {text[i:i + 2] for i in range(len(text) - 1)}
+    return {g for g in grams if not (set(g) & _STOP_CHARS)}
+
+
+def _matched_terms(terms: set[str], text: str) -> int:
+    return sum(1 for term in terms if term in text)
 
 
 class Retriever(Protocol):
@@ -72,8 +100,16 @@ class MysqlNgramRetriever:
         if not rows:
             like = f"%{q}%"
             rows = db.query(self._FALLBACK_SQL, (like, like, k))
-        return [
-            Hit(
+
+        terms = query_terms(q)
+        # 查询本身词元太少（如两个字的短词）时无法要求「两个不同词元」，退化为要求全部命中
+        need = min(config.RAG_MIN_MATCH_TERMS, len(terms)) if terms else 0
+
+        hits: list[Hit] = []
+        for r in rows:
+            text = f"{r.get('title') or ''}{r.get('content') or ''}"
+            matched = _matched_terms(terms, text) if terms else 0
+            hits.append(Hit(
                 chunk_id=r["id"],
                 doc_id=r["doc_id"],
                 doc_title=r["doc_title"],
@@ -84,9 +120,10 @@ class MysqlNgramRetriever:
                 anchor=r["anchor"] or "",
                 score=float(r["score"] or 0),
                 snippet=_snippet(r["content"], q),
-            )
-            for r in rows
-        ]
+                matched_terms=matched,
+                confidence="strong" if matched >= max(need, 1) else "weak",
+            ))
+        return hits
 
     def get_chunk(self, chunk_id: int) -> dict | None:
         rows = db.query(
@@ -116,6 +153,13 @@ def _snippet(text: str, query: str, width: int = 120) -> str:
     prefix = "…" if start > 0 else ""
     suffix = "…" if end < len(text) else ""
     return f"{prefix}{text[start:end]}{suffix}"
+
+
+def confidence_of(hits: list[Hit]) -> str:
+    """整批检索结果的可信度：有 strong 即 strong，只有 weak 记 weak，空则 none。"""
+    if not hits:
+        return "none"
+    return "strong" if any(h.confidence == "strong" for h in hits) else "weak"
 
 
 retriever: Retriever = MysqlNgramRetriever()

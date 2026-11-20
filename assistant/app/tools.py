@@ -15,7 +15,46 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
-from . import config, rag
+from . import config, draft_store, rag
+
+# 「全部/上个月」类指标要拉全量再算；500 在单用户数据量下够用。
+# 超出时 note 会写「只回传前 N/M 条」，不让调用方误以为是全量。
+_KPI_PAGE_SIZE = 500
+
+
+def _month_of(value: Any) -> str:
+    """取 YYYY-MM，兼容 date / datetime / 'YYYY-MM-DD…' 字符串。"""
+    return str(value or "")[:7]
+
+
+def _day_of(value: Any) -> str:
+    """取 YYYY-MM-DD。ERP 返回的是 '2026-11-11T00:00:00.000+08:00' 这类带时区串。"""
+    return str(value or "")[:10]
+
+
+# po_order.status：0 草稿 → 1 已审核 → 2 部分入库 → 3 全部入库 → 4 已关闭
+PO_STATUS_LABELS = {
+    "0": "草稿", "1": "已审核", "2": "部分入库", "3": "全部入库", "4": "已关闭",
+}
+
+
+def status_label(value) -> str:
+    """状态码转中文。模型和用户都不该看到裸数字 0/1/2。"""
+    key = "" if value is None else str(value)
+    return PO_STATUS_LABELS.get(key, key)
+
+
+def _with_label(row: dict) -> dict:
+    """给订单行补 statusLabel，不覆盖原始 status 字段。"""
+    return {**row, "statusLabel": status_label(row.get("status"))}
+
+
+def _num(value: Any) -> float:
+    """ERP 的数量/金额是字符串（'663.0000'），统一转 float；None/空串按 0。"""
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 @dataclass
@@ -33,7 +72,9 @@ class ToolError(Exception):
 
 async def _erp_get(path: str, params: dict | None, ctx: ToolContext) -> dict:
     headers = {"Authorization": f"Bearer {ctx.token}", "clientid": config.ERP_CLIENT_ID}
-    async with httpx.AsyncClient(base_url=config.ERP_BASE_URL, timeout=20) as client:
+    # trust_env=False：本机 HTTP_PROXY 会拦截 127.0.0.1（2026-11-10 踩过），ERP 是本地服务
+    async with httpx.AsyncClient(base_url=config.ERP_BASE_URL, timeout=20,
+                                 trust_env=False) as client:
         resp = await client.get(path, params={k: v for k, v in (params or {}).items() if v is not None},
                                 headers=headers)
     try:
@@ -45,15 +86,101 @@ async def _erp_get(path: str, params: dict | None, ctx: ToolContext) -> dict:
     return payload.get("data") or {}
 
 
+async def _erp_one(path: str, ctx: ToolContext) -> dict:
+    """按主键取单条主数据。
+
+    M2-06：列表接口的 supplierId / itemId 过滤参数实测不生效（会返回全表首行），
+    改用 Controller 已有的 GET /erp/{supplier|item}/{id}，data=null 即判不存在。
+    """
+    data = await _erp_get(path, None, ctx)
+    if not isinstance(data, dict) or not data.get("id"):
+        raise ToolError(f"主数据不存在：{path}")
+    return data
+
+
+async def _resolve_item(code_or_id: str | int, ctx: ToolContext) -> dict:
+    """物料解析：纯数字先当**主键 ID** 走精确端点，否则按编码查。
+
+    实测（2026-11-11，M3-03 真机联调）：`/erp/item/list?itemCode=1000001` 返回 0 行——
+    列表的 itemCode 只匹配编码（ITM0001），而用户口中「物料1000001」是主键 ID。
+    当时工具直接按编码查，导致「库存多少」类问题全部查不到。
+    """
+    kw = str(code_or_id).strip()
+    if kw.isdigit():
+        try:
+            return await _erp_one(f"/erp/item/{int(kw)}", ctx)
+        except ToolError:
+            pass  # 也可能是纯数字编码，继续走列表
+    data = await _erp_get("/erp/item/list", {"pageNum": 1, "pageSize": 1, "itemCode": kw}, ctx)
+    rows = data.get("rows") or []
+    if not rows:
+        raise ToolError(f"未找到物料 {kw}（已试主键 ID 与编码 ITMxxxx）")
+    return rows[0]
+
+
+async def _resolve_supplier(keyword: str | int, ctx: ToolContext) -> dict:
+    """供应商解析：纯数字先当主键 ID，否则依次按名称、编码模糊查。
+
+    同样的实测结论：`supplierName=3000001` 查不到任何东西，用户给的编号是主键 ID。
+    """
+    kw = str(keyword).strip()
+    if kw.isdigit():
+        try:
+            return await _erp_one(f"/erp/supplier/{int(kw)}", ctx)
+        except ToolError:
+            pass
+    for field in ("supplierName", "supplierCode"):
+        data = await _erp_get("/erp/supplier/list", {"pageNum": 1, "pageSize": 1, field: kw}, ctx)
+        rows = data.get("rows") or []
+        if rows:
+            return rows[0]
+    raise ToolError(f"未找到供应商 {kw}（已试主键 ID / 名称 / 编码 SUPxxx）")
+
+
+# ---------------------------------------------------------------- 汇率口径（M2-06）
+
+BASE_CURRENCY = "CNY"
+
+
+def is_foreign(currency) -> bool:
+    text = str(currency or "").strip()
+    return bool(text) and text.upper() != BASE_CURRENCY
+
+
+def normalize_rate(currency, rate, last_rate=None) -> float:
+    """与后端 ErpRateRule / erp_currency_check.py 同口径：外币必须显式有效汇率。"""
+    if not is_foreign(currency):
+        return 1.0 if rate is None else float(rate)
+    if rate is None:
+        hint = f"；上次使用过 {last_rate}，可参考" if last_rate else ""
+        raise ToolError(f"供应商币种为 {currency}，外币订单必须提供 exchange_rate（汇率）后才能生成草稿{hint}")
+    try:
+        value = float(rate)
+    except (TypeError, ValueError) as exc:  # noqa: BLE001
+        raise ToolError("汇率必须是数字") from exc
+    if value <= 0 or value == 1:
+        raise ToolError(f"外币订单汇率必须大于 0 且不能为 1（当前 {value}）")
+    return value
+
+
 # ---------------------------------------------------------------- 知识库
 
 async def search_docs(query: str, top_k: int = 5, ctx: ToolContext | None = None) -> dict:
     hits = rag.retriever.search(query, top_k or config.RAG_TOP_K)
-    return {
+    confidence = rag.confidence_of(hits)
+    payload = {
         "query": query,
         "count": len(hits),
+        "confidence": confidence,
         "hits": [h.to_dict() for h in hits],
     }
+    if confidence == "none":
+        payload["note"] = "知识库里没有检索到任何条款。请直接回答查不到，并说明缺什么资料；不要凭常识编造。"
+    elif confidence == "weak":
+        payload["note"] = ("返回的条款只是字面撞词（命中的查询词元少于 "
+                           f"{config.RAG_MIN_MATCH_TERMS} 个），不是与问题的直接依据。"
+                           "如果没有条款真正对得上，请回答查不到，不要引用这些条款作答。")
+    return payload
 
 
 async def get_doc_snippet(chunk_id: int, ctx: ToolContext | None = None) -> dict:
@@ -68,111 +195,283 @@ async def get_doc_snippet(chunk_id: int, ctx: ToolContext | None = None) -> dict
 async def query_purchase_orders(status: str | None = None,
                                 supplier_id: int | None = None,
                                 order_no: str | None = None,
+                                overdue_only: bool = False,
                                 page_size: int = 20,
                                 ctx: ToolContext | None = None) -> dict:
+    """查询采购订单。
+
+    M3-03 真机联调（2026-11-11）修掉的第三个「空样本」坑：
+    默认只回传 20 条，而库里有 88 张已审核单；4 张真实逾期单**一张都不在前 20 条里**。
+    模型若「先查列表再自己筛逾期」，会看到 20 张全没逾期，于是回答「没有逾期单」——
+    和 `get_kpi(overdue_orders)` 的 status=2 是同一类错误：答案看着精确，其实基于残缺样本。
+
+    因此：
+    - 增加 `overdue_only`：服务端拉全量已审核单再按 expectDate 过滤，不让模型自己猜；
+    - 一律回传 `total / returned / truncated`，并在 `note` 里明说「样本不全」，
+      禁止模型把「前 N 条里没有」当成「不存在」。
+    """
     assert ctx is not None
+    limit = max(1, min(int(page_size or 20), 100))
+
+    if overdue_only:
+        data = await _erp_get("/erp/po/list", {
+            "pageNum": 1, "pageSize": _KPI_PAGE_SIZE, "status": "1",
+            "supplierId": supplier_id, "orderNo": order_no,
+        }, ctx)
+        all_rows = data.get("rows") or []
+        today = date.today().isoformat()
+        # 空 expectDate 必须跳过：`"" < today` 恒为 True（与 get_kpi 同因）
+        matched = [r for r in all_rows
+                   if _day_of(r.get("expectDate")) and _day_of(r.get("expectDate")) < today]
+        rows = [_with_label(r) for r in matched[:limit]]
+        return {
+            "total": len(matched),
+            "returned": len(rows),
+            "truncated": len(matched) > len(rows),
+            "scanned": len(all_rows),
+            "rows": rows,
+            "note": ("已审核（status=1）且期望到货日早于今天、尚未入库；"
+                     + (f"共 {len(matched)} 单，只回传前 {len(rows)} 单，需完整清单请调大 page_size"
+                        if len(matched) > len(rows) else f"共 {len(matched)} 单，已全部回传")),
+        }
+
     data = await _erp_get("/erp/po/list", {
-        "pageNum": 1, "pageSize": min(page_size, 100),
+        "pageNum": 1, "pageSize": limit,
         "status": status, "supplierId": supplier_id, "orderNo": order_no,
     }, ctx)
-    rows = data.get("rows", [])
-    return {"total": data.get("total", 0), "rows": rows}
+    rows = [_with_label(r) for r in (data.get("rows") or [])]
+    total = int(data.get("total") or 0)
+    truncated = total > len(rows)
+    result = {
+        "total": total,
+        "returned": len(rows),
+        "truncated": truncated,
+        "rows": rows,
+    }
+    if truncated:
+        result["note"] = (f"接口共 {total} 条，只回传前 {len(rows)} 条（按接口默认排序，不是「最近的」）。"
+                          "不要用「这 N 条里没有」推断「不存在」；要统计或找特定条件的单，"
+                          "请提高 page_size，或改用 overdue_only / get_kpi 的口径。")
+    return result
 
 
 async def query_order_detail(order_no: str, ctx: ToolContext | None = None) -> dict:
+    """按单号取订单 + 明细。
+
+    M3-03 第三批排查（2026-11-11）修掉的「模糊命中当精确」坑：
+    接口的 `orderNo` 是**模糊匹配**。传 `PO2026` 会命中任意一张 PO2026 开头的单，
+    原实现直接把它当用户要的那张返回明细——用户问「PO2026123456 的明细」，
+    可能拿到完全另一张单的明细，而且**没有任何提示**。
+    现在：优先精确匹配；只能模糊命中时标 `matchedBy=fuzzy` 并回传候选清单，让模型先确认。
+    """
     assert ctx is not None
-    data = await _erp_get("/erp/po/list", {"pageNum": 1, "pageSize": 1, "orderNo": order_no}, ctx)
-    rows = data.get("rows", [])
+    keyword = str(order_no).strip()
+    data = await _erp_get("/erp/po/list", {"pageNum": 1, "pageSize": 5, "orderNo": keyword}, ctx)
+    rows = data.get("rows") or []
     if not rows:
         raise ToolError(f"未找到订单 {order_no}")
-    order = rows[0]
-    items = await _erp_get(f"/erp/po/{order['id']}/items", None, ctx)
-    return {"order": order, "items": items or []}
+
+    exact = [r for r in rows if str(r.get("orderNo") or "").strip() == keyword]
+    order = _with_label(exact[0] if exact else rows[0])
+    items = await _erp_get(f"/erp/po/{order['id']}/items", None, ctx) or []
+    result = {"order": order, "items": items, "matchedBy": "exact" if exact else "fuzzy"}
+    if not exact:
+        result["candidates"] = [
+            {"orderNo": r.get("orderNo"), "supplierId": r.get("supplierId"),
+             "totalAmount": r.get("totalAmount"), "statusLabel": status_label(r.get("status"))}
+            for r in rows
+        ]
+        result["note"] = (f"没有单号完全等于「{keyword}」的订单，下面是模糊匹配结果；"
+                          "返回的明细属于 candidates 里的第一张，**不一定是用户指的那张**。"
+                          "请把候选单号列给用户确认，或让用户给完整单号。")
+    return result
 
 
 async def query_stock(item_code: str | None = None,
                       warehouse_id: int | None = None,
                       item_id: int | None = None,
                       ctx: ToolContext | None = None) -> dict:
+    """查库存（多仓明细 + 已算好的合计）。
+
+    M3-03 第三批排查（2026-11-11）：原实现只把接口行原样丢给模型，
+    而 `qty`/`lockedQty` 是**字符串**（'663.0000'），且多仓各一行。于是：
+    - 模型要自己加总，加错一位数没人能发现；
+    - 更有害的是**没人告诉它有「锁定」这回事**：物料 1000001 实测账面 2763、
+      锁定 70、**可用 2693**。用户问「还有多少库存」时，报 2763 还是 2693 是两个答案。
+    现在工具把 `qtyTotal / lockedTotal / availableTotal` 算好并写明口径，
+    同时给分仓汇总，模型不需要（也不应该）自己做算术。
+    """
     assert ctx is not None
-    if item_id is None and item_code:
-        items = await _erp_get("/erp/item/list", {"pageNum": 1, "pageSize": 1, "itemCode": item_code}, ctx)
-        rows = items.get("rows", [])
-        if not rows:
-            raise ToolError(f"未找到物料 {item_code}")
-        item_id = rows[0]["id"]
+    if item_id is None:
+        if not item_code:
+            raise ToolError("请提供物料 ID（如 1000001）或编码（如 ITM0001）")
+        item_id = (await _resolve_item(item_code, ctx))["id"]
+
+    page_size = 100
     data = await _erp_get("/erp/stock/list", {
-        "pageNum": 1, "pageSize": 100, "itemId": item_id, "warehouseId": warehouse_id,
+        "pageNum": 1, "pageSize": page_size, "itemId": item_id, "warehouseId": warehouse_id,
     }, ctx)
-    return {"rows": data.get("rows", []), "total": data.get("total", 0)}
+    rows = data.get("rows") or []
+    total = int(data.get("total") or 0)
 
+    qty_total = sum(_num(r.get("qty")) for r in rows)
+    locked_total = sum(_num(r.get("lockedQty")) for r in rows)
+    by_warehouse = [
+        {"warehouseId": r.get("warehouseId"),
+         "qty": round(_num(r.get("qty")), 4),
+         "lockedQty": round(_num(r.get("lockedQty")), 4),
+         "available": round(_num(r.get("qty")) - _num(r.get("lockedQty")), 4)}
+        for r in rows
+    ]
 
-async def get_supplier_profile(supplier_name: str, ctx: ToolContext | None = None) -> dict:
-    assert ctx is not None
-    data = await _erp_get("/erp/supplier/list", {"pageNum": 1, "pageSize": 1, "supplierName": supplier_name}, ctx)
-    rows = data.get("rows", [])
     if not rows:
-        raise ToolError(f"未找到供应商 {supplier_name}")
-    supplier = rows[0]
+        note = "该物料在库存表里没有记录（不是 0，是没入过库）；如需确认请查采购/入库单据。"
+    else:
+        note = ("availableTotal = qtyTotal − lockedTotal（账面 − 已锁定）；"
+                "rows 是多仓明细，合计已算好，不要自己再加一遍。")
+        if total > len(rows):
+            note += f" 接口共 {total} 行，只取到前 {len(rows)} 行，合计可能偏低。"
+
+    return {
+        "item_id": item_id,
+        "qtyTotal": round(qty_total, 4),
+        "lockedTotal": round(locked_total, 4),
+        "availableTotal": round(qty_total - locked_total, 4),
+        "byWarehouse": by_warehouse,
+        "returned": len(rows),
+        "total": total,
+        "truncated": total > len(rows),
+        "rows": rows,
+        "note": note,
+    }
+
+
+async def get_supplier_profile(keyword: str | None = None,
+                               supplier_id: int | None = None,
+                               supplier_name: str | None = None,
+                               ctx: ToolContext | None = None) -> dict:
+    assert ctx is not None
+    # supplier_name 是 M2 时期的旧参数名，保留兼容（scripts 里有调用）
+    keyword = keyword or supplier_name
+    if supplier_id is not None:
+        supplier = await _erp_one(f"/erp/supplier/{supplier_id}", ctx)
+    elif keyword:
+        supplier = await _resolve_supplier(keyword, ctx)
+    else:
+        raise ToolError("请提供供应商 ID（如 3000001）或名称/编码（如 供应商001 / SUP001）")
     orders = await _erp_get("/erp/po/list", {"pageNum": 1, "pageSize": 1, "supplierId": supplier["id"]}, ctx)
     return {"supplier": supplier, "order_count": orders.get("total", 0)}
 
 
 async def get_kpi(metric: str, period: str = "", ctx: ToolContext | None = None) -> dict:
-    """指标走 ERP 接口聚合，天然遵守数据权限（不直连库裸算）。"""
+    """指标走 ERP 接口聚合，天然遵守数据权限（不直连库裸算）。
+
+    M3-03 真机联调（2026-11-11）修了两处口径错：
+    1. `overdue_orders` 原先过滤 `status=2`（部分入库）——语义正好相反，「还没入库」其实是
+       `status=1` 已审核；而库里恰好没有 status=2 的单，于是**永远返回 0**，
+       答案看着精确实则空集（正确口径实测 4 单）。
+    2. `purchase_amount` 原先收 `period` 却**从不按它过滤**，只把 period 原样回显，
+       导致「上个月采购总额」答成全部已审核金额（真机 E4 与库内真值差 700 元）。
+    """
     assert ctx is not None
     if metric == "purchase_amount":
-        data = await _erp_get("/erp/po/list", {"pageNum": 1, "pageSize": 100, "status": "1"}, ctx)
+        data = await _erp_get("/erp/po/list",
+                              {"pageNum": 1, "pageSize": _KPI_PAGE_SIZE, "status": "1"}, ctx)
         rows = data.get("rows", [])
-        total_amount = sum(float(r.get("totalAmount") or 0) for r in rows)
-        return {"metric": metric, "period": period, "value": round(total_amount, 2),
-                "unit": "CNY", "sample": len(rows), "note": "仅统计已审核订单"}
+        total = int(data.get("total") or 0)
+        matched = [r for r in rows if _month_of(r.get("orderDate")) == period] if period else rows
+        value = sum(float(r.get("totalAmount") or 0) for r in matched)
+        note = "仅统计已审核订单（status=1）"
+        note += f"；按 {period} 过滤 order_date" if period else "；未指定期间，统计全部已审核"
+        if total > len(rows):
+            note += f"；接口只回传前 {len(rows)}/{total} 条，金额可能偏低"
+        return {"metric": metric, "period": period, "value": round(value, 2),
+                "unit": "CNY", "sample": len(matched), "note": note}
 
     if metric == "overdue_orders":
-        data = await _erp_get("/erp/po/list", {"pageNum": 1, "pageSize": 100, "status": "2"}, ctx)
+        data = await _erp_get("/erp/po/list",
+                              {"pageNum": 1, "pageSize": _KPI_PAGE_SIZE, "status": "1"}, ctx)
         rows = data.get("rows", [])
         today = date.today().isoformat()
-        overdue = [r for r in rows if str(r.get("expectDate") or "")[:10] < today]
+        overdue = []
+        for r in rows:
+            expect = _day_of(r.get("expectDate"))
+            # 空 expectDate 必须跳过：`"" < today` 恒为 True，会把没填到货日的单全判成逾期
+            # （2026-11-11 实测：已审核 95 张里 82 张空值，一度被算成 74 单逾期，真值 4 单）
+            if expect and expect < today:
+                overdue.append(r)
+        total = int(data.get("total") or 0)
+        note = "已审核（status=1）且期望到货日早于今天、尚未入库"
+        if total > len(rows):
+            note += f"；接口只回传前 {len(rows)}/{total} 条，逾期单数可能偏低"
+        if len(overdue) > 20:
+            note += f"；orderNos 只列前 20 个（共 {len(overdue)} 单）"
         return {"metric": metric, "period": period, "value": len(overdue),
-                "unit": "单", "sample": len(rows), "note": "已审核且期望到货日早于今天"}
+                "unit": "单",
+                "sample": len(rows),
+                "truncated": total > len(rows),
+                "orderNos": [r.get("orderNo") for r in overdue][:20],
+                "note": note}
 
     raise ToolError(f"暂不支持的指标：{metric}")
 
 
 # ---------------------------------------------------------------- 写操作（只出草稿）
+# M3-01：草稿不再存进程内存，统一走 draft_store（Redis + TTL），助理重启不丢。
 
-_DRAFTS: dict[str, dict] = {}
+async def _last_rate(supplier_id: int, ctx: ToolContext) -> float | None:
+    """带出该供应商上次用过的外币汇率（仅作建议值，不自动采用）。"""
+    try:
+        data = await _erp_get("/erp/po/list",
+                              {"pageNum": 1, "pageSize": 5, "supplierId": supplier_id}, ctx)
+    except ToolError:
+        return None
+    for row in data.get("rows") or []:
+        try:
+            value = float(row.get("exchangeRate"))
+        except (TypeError, ValueError):
+            continue
+        if is_foreign(row.get("currency")) and value > 0 and value != 1:
+            return value
+    return None
 
 
 async def create_po_draft(supplier_id: int,
                           items: list[dict],
                           order_date: str | None = None,
                           expect_date: str | None = None,
+                          exchange_rate: float | None = None,
                           ctx: ToolContext | None = None) -> dict:
-    """生成采购订单草稿：不落库，返回确认令牌，由前端二次确认后走 ERP 接口。"""
+    """生成采购订单草稿：不落库，返回确认令牌，由前端二次确认后走 ERP 接口。
+
+    M2-06：供应商/物料改用按主键精确端点；外币供应商必须显式给汇率。
+    """
     assert ctx is not None
     if not items:
         raise ToolError("明细不能为空")
 
-    suppliers = await _erp_get("/erp/supplier/list", {"pageNum": 1, "pageSize": 1, "supplierId": supplier_id}, ctx)
-    sup_rows = suppliers.get("rows", [])
-    if not sup_rows:
-        raise ToolError(f"供应商不存在：{supplier_id}")
-    supplier = sup_rows[0]
+    supplier = await _erp_one(f"/erp/supplier/{supplier_id}", ctx)
+    currency = supplier.get("currency") or BASE_CURRENCY
+    last_rate = await _last_rate(supplier_id, ctx)
+    rate = normalize_rate(currency, exchange_rate, last_rate)
 
     normalized = []
     amount = 0.0
     for line in items:
-        item_id = line.get("item_id")
+        raw_item = line.get("item_id")
         qty = float(line.get("qty") or 0)
-        price = float(line.get("price") or 0)
+        if raw_item in (None, ""):
+            raise ToolError("明细缺少物料：请给出物料主键 ID（如 1000001）或编码（如 ITM0001）")
         if qty <= 0:
             raise ToolError("明细数量必须大于 0")
-        detail = await _erp_get("/erp/item/list", {"pageNum": 1, "pageSize": 1, "itemId": item_id}, ctx)
-        item_rows = detail.get("rows", [])
-        if not item_rows:
-            raise ToolError(f"物料不存在：{item_id}")
-        item = item_rows[0]
+        if line.get("price") in (None, ""):
+            # 缺单价时若静默按 0 建草稿，会生成一张金额为 0 的单，比报错更危险
+            raise ToolError("明细缺少单价 price：请先向用户确认单价，不要用 0 代替")
+        price = float(line.get("price"))
+        if price <= 0:
+            raise ToolError("明细单价必须大于 0")
+        # M3-03：模型可能传主键 ID（1000001）也可能传编码（ITM0001），统一解析
+        item = await _resolve_item(raw_item, ctx)
         line_amount = round(qty * price, 4)
         amount += line_amount
         normalized.append({
@@ -192,32 +491,38 @@ async def create_po_draft(supplier_id: int,
         "expires_in": config.DRAFT_TTL_SECONDS,
         "supplierId": supplier["id"],
         "supplierName": supplier.get("supplierName"),
-        "currency": supplier.get("currency") or "CNY",
+        "currency": currency,
+        "exchangeRate": rate,
+        "amountBase": round(amount * rate, 4),
+        "lastRate": last_rate,
         "orderDate": order_date or date.today().isoformat(),
         "expectDate": expect_date,
         "items": normalized,
         "totalAmount": round(amount, 4),
         "userId": ctx.user_id,
     }
-    _DRAFTS[token] = draft
-    _purge_expired()
+    # fail-closed：Redis 不可用时直接报错，不静默降级回内存
+    try:
+        draft_store.save(token, draft)
+    except draft_store.DraftStoreError as exc:
+        raise ToolError(str(exc)) from exc
     return draft
 
 
 def take_draft(token: str) -> dict | None:
-    """取出并校验令牌（一次性）。"""
-    _purge_expired()
-    return _DRAFTS.get(token)
+    """读取草稿（不消费）。TTL 由 Redis 负责，过期自动返回 None。"""
+    try:
+        return draft_store.get(token)
+    except draft_store.DraftStoreError as exc:
+        raise ToolError(str(exc)) from exc
 
 
 def drop_draft(token: str) -> None:
-    _DRAFTS.pop(token, None)
-
-
-def _purge_expired() -> None:
-    now = time.time()
-    for key in [k for k, v in _DRAFTS.items() if now - v["created_at"] > v["expires_in"]]:
-        _DRAFTS.pop(key, None)
+    """确认成功后删除；失败必须抛错，避免草稿被重复确认。"""
+    try:
+        draft_store.delete(token)
+    except draft_store.DraftStoreError as exc:
+        raise ToolError(str(exc)) from exc
 
 
 # ---------------------------------------------------------------- 注册表
@@ -278,13 +583,20 @@ _register(Tool(
     name="query_purchase_orders",
     description=("查询采购订单列表。支持按状态、供应商、订单号过滤。"
                  "status 取值：0 草稿、1 已审核、2 部分入库、3 全部入库、4 已关闭。"
-                 "回答「有哪些订单」「某供应商的订单」时使用。"),
+                 "回答「有哪些订单」「某供应商的订单」时使用。"
+                 "问「超期未入库/过了到货日还没到」时**必须**用 overdue_only=true，"
+                 "不要自己拿列表前 20 条去筛日期——样本可能不全，会答成「没有逾期单」。"),
     parameters={
         "type": "object",
         "properties": {
             "status": {"type": "string", "description": "订单状态，可选"},
             "supplier_id": {"type": "integer", "description": "供应商 ID，可选"},
             "order_no": {"type": "string", "description": "订单号，可选，支持模糊"},
+            "overdue_only": {
+                "type": "boolean",
+                "default": False,
+                "description": "仅返回「已审核且期望到货日早于今天」的逾期单，服务端全量扫描后过滤",
+            },
             "page_size": {"type": "integer", "default": 20},
         },
     },
@@ -293,10 +605,13 @@ _register(Tool(
 
 _register(Tool(
     name="query_order_detail",
-    description="按订单号查询单张采购订单的表头与明细（含每行已入库数量）。回答「这张单到货了吗」时使用。",
+    description=("按订单号查询单张采购订单的表头与明细（含每行已入库数量）。回答「这张单到货了吗」时使用。"
+                 "订单号是模糊匹配：返回 matchedBy=fuzzy 时说明没精确命中，"
+                 "必须先把候选单号给用户确认，不能把候选第一张的明细当成用户要的那张。"),
     parameters={
         "type": "object",
-        "properties": {"order_no": {"type": "string", "description": "完整或部分订单号"}},
+        "properties": {"order_no": {"type": "string",
+                                    "description": "订单号，越完整越好；模糊匹配会返回候选清单"}},
         "required": ["order_no"],
     },
     handler=query_order_detail,
@@ -304,12 +619,16 @@ _register(Tool(
 
 _register(Tool(
     name="query_stock",
-    description="查询库存。可按物料编码或物料 ID、仓库过滤。回答「还有多少库存」时使用。",
+    description=("查询库存。可按物料编码（ITM0001）或物料主键 ID（1000001）、仓库过滤。"
+                 "用户说「物料1000001」时那是主键 ID，直接传 item_id。"
+                 "返回值已含口径合计：qtyTotal 账面、lockedTotal 已锁定、availableTotal 可用"
+                 "（= 账面 − 锁定），另有 byWarehouse 分仓明细。"
+                 "回答「还有多少库存」时把账面与可用都说明，不要自己把 rows 再加一遍。"),
     parameters={
         "type": "object",
         "properties": {
-            "item_code": {"type": "string", "description": "物料编码，可选"},
-            "item_id": {"type": "integer", "description": "物料 ID，可选"},
+            "item_code": {"type": "string", "description": "物料编码或主键 ID，如 ITM0001 或 1000001"},
+            "item_id": {"type": "integer", "description": "物料主键 ID（纯数字），如 1000001"},
             "warehouse_id": {"type": "integer", "description": "仓库 ID，可选"},
         },
     },
@@ -318,11 +637,15 @@ _register(Tool(
 
 _register(Tool(
     name="get_supplier_profile",
-    description="按供应商名称查询供应商档案（等级、账期、币种、国家）与历史订单数。",
+    description=("按供应商名称、编码（SUP001）或主键 ID（3000001）查询档案"
+                 "（等级、账期、币种、国家）与历史订单数。"),
     parameters={
         "type": "object",
-        "properties": {"supplier_name": {"type": "string", "description": "供应商名称，支持模糊"}},
-        "required": ["supplier_name"],
+        "properties": {
+            "keyword": {"type": "string", "description": "供应商名称或编码，如 供应商001、SUP001"},
+            "supplier_id": {"type": "integer", "description": "供应商主键 ID（纯数字），如 3000001"},
+        },
+        "required": [],
     },
     handler=get_supplier_profile,
 ))
@@ -345,20 +668,25 @@ _register(Tool(
 _register(Tool(
     name="create_po_draft",
     description=("生成采购订单**草稿**。此工具不会落库，只返回可预览的草稿和确认令牌。"
-                 "用户明确要求「帮我下单/开单/建采购单」时才使用，生成后必须让用户确认。"),
+                 "用户明确要求「帮我下单/开单/建采购单」时才使用，生成后必须让用户确认。"
+                 "供应商为外币币种时，必须先向用户询问汇率并传入 exchange_rate（不能为 1）；"
+                 "草稿会返回 lastRate 作为参考值，但不得自动采用。"),
     parameters={
         "type": "object",
         "properties": {
             "supplier_id": {"type": "integer", "description": "供应商 ID"},
             "items": {
                 "type": "array",
-                "description": "明细行",
+                "description": "明细行；price 必填且必须大于 0，缺单价要先问用户，不要用 0 代替",
                 "items": {
                     "type": "object",
                     "properties": {
-                        "item_id": {"type": "integer"},
+                        "item_id": {
+                            "type": "integer",
+                            "description": "物料主键 ID（如 1000001）；也可传编码字符串（如 ITM0001）",
+                        },
                         "qty": {"type": "number"},
-                        "price": {"type": "number"},
+                        "price": {"type": "number", "description": "含税单价，必须大于 0"},
                         "expect_date": {"type": "string"},
                     },
                     "required": ["item_id", "qty", "price"],
@@ -366,6 +694,10 @@ _register(Tool(
             },
             "order_date": {"type": "string", "description": "下单日期 yyyy-MM-dd，可选"},
             "expect_date": {"type": "string", "description": "期望到货日期 yyyy-MM-dd，可选"},
+            "exchange_rate": {
+                "type": "number",
+                "description": "原币兑 CNY 汇率；外币供应商必填且不能为 0 或 1，CNY 供应商可省略（自动为 1）",
+            },
         },
         "required": ["supplier_id", "items"],
     },

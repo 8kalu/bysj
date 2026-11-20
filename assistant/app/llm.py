@@ -74,8 +74,13 @@ def _mock_chat(messages: list[dict]) -> dict:
 
     data = _loads(tool_msgs[-1].get("content") or "{}")
     hits = data.get("hits") or []
+    confidence = data.get("confidence")
     if not hits:
         text = "（模拟模式）没有在知识库里找到相关条款。配置 DEEPSEEK_API_KEY 后会由模型组织答案。"
+    elif confidence in ("weak", "none"):
+        # 字面撞词不算依据：mock 也要守 SYSTEM_PROMPT 第 8 条，否则演示/审计里会出现假依据
+        text = ("（模拟模式）知识库里没有与这个问题直接相关的条款，只能回答：公司制度与合同里没有相关规定。"
+                "配置 DEEPSEEK_API_KEY 后会由模型组织答案。")
     else:
         top = hits[0]
         text = (f"（模拟模式）根据《{top['doc_title']}》{top['clause_no']}：{top['snippet']}\n"
