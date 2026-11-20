@@ -11,6 +11,8 @@
 
 前置：
   MySQL 3306 / 后端 8080 / 助理 8000（ENABLE_DEBUG_TOOLS=1）/ Redis 6379（密码 ruoyi123）
+  **助理 8001（不带 ENABLE_DEBUG_TOOLS，供 guard 的 AC-13「默认关闭返回 404」对照）**——
+  缺 8001 时 guard 子脚本会以 status=-1 报 FAIL，看起来像代码坏了，实际是对照实例没起
   本脚本会自起 8002（正常 Redis）与 8003（REDIS_PORT=6399 坏 Redis），结束时回收。
 运行（必须项目 Python 3.12）：
   python scripts/assistant_workbench_test.py

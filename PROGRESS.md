@@ -4,7 +4,7 @@
 > 新决策追加到 §4；新完成的模块写进 §3 并附验证方式。
 > 目的：上下文丢失后，任何人（包括未来的我）能在 5 分钟内接着干。
 
-最后更新：**2026-11-11**
+最后更新：**2026-11-20**
 
 ---
 
@@ -167,6 +167,7 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | D40 | **指标必须与库交叉验证，不能只验「工具选对」**：E4 第一版判 ✅ 但数字是错的（`purchase_amount` 收 `period` 却从不过滤）；`overdue_orders` 过滤 `status=2`（部分入库）且 `"" < today` 恒真，一度返回 0/74 单（真值 4）。修后新增 `assistant_tool_contract_test.py` 16 项与 MySQL 逐项对齐，并入回归（52/52） | ✅ 2026-11-11 |
 | D41 | **判分器本身也要被测，数字必须独立成数**：`str(4) in reply` 会把「账期 45 天」判成命中「4 单」，属于**假绿**；新增 `num_hit()`（前后不紧邻数字/小数点/逗号，且容忍 `1.86 万元` 写法）+ `eval_grader_test.py` **23 项**离线自测（含「真值取不到必须判失败，不许跳过」）。另发现第 4 个工具 bug：**默认分页 20 条**导致 4 张逾期单一张都不在样本内（详见基线 §3.5），已用 `overdue_only` 全量扫描 + `truncated/note` 透明化 + `statusLabel` 中文化修复 | ✅ 2026-11-11 |
 | D42 | **工具要交「口径算好的数」，不要把原始行丢给模型自己算**：`query_stock` 原来只回多仓原始行（`qty` 还是字符串），模型要么自己加、要么只报某一行，而账面 2763 / 锁定 70 / **可用 2693** 是三个数；现直接算 `qtyTotal/lockedTotal/availableTotal` + `byWarehouse`，提示词与判分同步（账面或可用任一对即可）。另 `query_order_detail` 的 `orderNo` 是模糊匹配，`PO2026` 会命中任意一张且零提示 → 加 `matchedBy=exact/fuzzy` + 候选清单 + 前端提示。契约测试 **41/41**、判分器 **26/26**、`assistant_workbench_test.py` **39/39**（含 5 个子脚本），见基线 §3.6 | ✅ 2026-11-11 |
+| D43 | **四仓分模块提交 + 本地四进程启动顺序固化**：主仓 4 个提交（db / assistant / test / docs），RuoYi 1 个、plus-ui 1 个；plus-ui `.gitignore` 补 `dist-new/`、`dist-old-*/`（原来只忽略 `dist/`，`git add -A` 会把 15.8M 构建产物带进仓）。启动顺序 Redis 6379 → 后端 8080（`--api-decrypt=false --captcha=false`）→ 助理 8000（`ENABLE_DEBUG_TOOLS=1`）+ **8001（不带）** → 前端 80；实测经 80 的 `/dev-api` 代理登录 8080 返回 200 | ✅ 2026-11-20 |
 
 > D17–D21 来自 2026-10-31 的「需求重推」（5 轮交互），整合结论见
 > [docs/需求基线.md](docs/需求基线.md)，是后续所有 SDD spec 的上位约束。
@@ -198,6 +199,7 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | **PowerShell 脚本跑不了** | 无 BOM 的 UTF-8 脚本在 PS 5.1 下中文注释导致解析失败；且默认执行策略禁止运行 | 已给所有 `.ps1` 加 BOM；运行用 `powershell -ExecutionPolicy Bypass -File xxx.ps1`，或先 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | RuoYi 登录对 UA 敏感 | 缺 `User-Agent` 头时 `/auth/login` 抛 NPE 返回 500 | 任何脚本/反代调登录接口都要带 UA（浏览器天然有，不受影响） |
 | **手写菜单导致白屏** | 直接 INSERT `sys_menu` 时把 `is_frame`/`is_cache` 写成 `1`/`0`（应为 `'N'`/`'Y'`），服务端就不会给一级目录补 `/`，路由 path 变成 `erp`，Vue Router 加顶级相对路径直接抛错 → **登录后白屏，控制台只有 VUE_ROUTER_R0010/R0011** | 菜单 SQL 里 `is_frame='N'`、`is_cache='Y'`；一级目录 `path` 不带 `/`，让服务端补 |
+| **AC-13 报 status=-1** | `assistant_workbench_test.py` 跑 guard 子脚本时，AC-13「调试端点默认关闭返回 404」依赖 **8001 实例**；机器重启后只起 8000 就会 FAIL，看着像代码坏了 | 起两个助理：8000 带 `ENABLE_DEBUG_TOOLS=1`，8001 不带；已写进 `assistant_workbench_test.py` 的文件头前置 |
 | **页面只能单根节点** | 往页面模板末尾加组件，报 `存在多个根节点: <div> <DocPrint>`，页面 500 | RuoYi 用 `<transition>` 包裹路由组件，模板必须**只有一个根元素**；新组件要放进根 `<div>` 内部 |
 | **打印时单据被隐藏** | `@media print` 里对 `.el-overlay-dialog` 用了 `display:none`，结果单据本身也没了 | 祖先元素只能用 `visibility:hidden`（子元素可覆盖回 visible），并重置 overlay/dialog 为 `position:static` |
 | **后端端口被环境变量覆盖** | 本机注入 `SERVER__PORT=60211`，Spring Boot 把 8080 覆盖成 60211，而该端口已被别的服务占用 → `Port 60211 was already in use` | 启动显式带 `--server.port=8080` 或 `unset SERVER__PORT`；`deploy/rebuild-backend.ps1` 没带该参数，在此环境下会启动失败 |
