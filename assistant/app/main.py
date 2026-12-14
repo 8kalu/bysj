@@ -241,7 +241,11 @@ async def chat_stream(req: ChatRequest) -> StreamingResponse:
                 yield _sse({"type": "error", "message": f"执行失败：{exc}"})
                 return
 
-            audit_id = _write_audit(session_id, question, user_id, dept_id, outcome)
+            try:
+                audit_id = _write_audit(session_id, question, user_id, dept_id, outcome)
+            except Exception:  # noqa: BLE001
+                # 审计写失败不能让用户拿不到回答（曾经因 intent 列超长导致整条 SSE 中断）
+                audit_id = None
             yield _sse({
                 "type": "done",
                 "sessionId": session_id,

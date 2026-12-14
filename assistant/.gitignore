@@ -3,3 +3,6 @@ libs/
 .tmp/
 wheels/
 *.log
+
+# 含 API Key，绝不入库
+.env

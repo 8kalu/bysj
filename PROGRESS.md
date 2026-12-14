@@ -195,7 +195,7 @@ kb_doc 3 | kb_chunk 16 | ai_audit_log 若干
 | **实测很慢** | Vite dev 首屏 **105 个模块 / 23.8 MB** 未压缩 JS（含 sourcemap），每次进页面按需编译 | 实测别用 dev：`python scripts/serve_dist.py` 起 dist（8081），首屏 **1 个 JS 请求 / 429 KB gzip** |
 | 生产包接口加密 | `.env.production` 默认 `VITE_APP_ENCRYPT=true`，与后端 `--api-decrypt=false` 冲突 | 已改为 `false`；真正上线时前后端一起打开 |
 | **改 Java 后重建慢** | 打包 ~25s + 启动 ~20s ≈ 50s；瓶颈是重新生成 250MB 胖 jar，不是编译（只打 2 个模块也要 20.7s） | 用 `.\deploy\rebuild-backend.ps1` 一键完成；只改前端/Python 时**不用**重建后端 |
-| **8081 登录 500** | 自写的 dist 反代只转发白名单头，丢了 `User-Agent`；RuoYi 登录用 hutool 解析 UA，null 直接 NPE → 「发生未知异常」 | 反代改为除逐跳头外全透传，并兜底默认 UA（`scripts/serve_dist.py` 已修） |
+| **助理审计写入炸掉 SSE** | 多工具查询时 `ai_audit_log.intent/tool_name` 超长（varchar 32/64），审计报 DataError，**流在发完引用块后中断、前端收不到 done** | 两列扩到 255（`data/sql/alter_audit_len.sql`），并给 `_write_audit` 加 try/except——审计失败不再影响回答 |`n| **8081 登录 500** | 自写的 dist 反代只转发白名单头，丢了 `User-Agent`；RuoYi 登录用 hutool 解析 UA，null 直接 NPE → 「发生未知异常」 | 反代改为除逐跳头外全透传，并兜底默认 UA（`scripts/serve_dist.py` 已修） |
 | **PowerShell 脚本跑不了** | 无 BOM 的 UTF-8 脚本在 PS 5.1 下中文注释导致解析失败；且默认执行策略禁止运行 | 已给所有 `.ps1` 加 BOM；运行用 `powershell -ExecutionPolicy Bypass -File xxx.ps1`，或先 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | RuoYi 登录对 UA 敏感 | 缺 `User-Agent` 头时 `/auth/login` 抛 NPE 返回 500 | 任何脚本/反代调登录接口都要带 UA（浏览器天然有，不受影响） |
 | **手写菜单导致白屏** | 直接 INSERT `sys_menu` 时把 `is_frame`/`is_cache` 写成 `1`/`0`（应为 `'N'`/`'Y'`），服务端就不会给一级目录补 `/`，路由 path 变成 `erp`，Vue Router 加顶级相对路径直接抛错 → **登录后白屏，控制台只有 VUE_ROUTER_R0010/R0011** | 菜单 SQL 里 `is_frame='N'`、`is_cache='Y'`；一级目录 `path` 不带 `/`，让服务端补 |
