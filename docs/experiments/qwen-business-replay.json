@@ -1,0 +1,234 @@
+{
+  "model": {
+    "provider": "llama-cpp-python",
+    "version": "0.3.16",
+    "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "weightsRevision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "threads": 3
+  },
+  "temperature": 0,
+  "promptVersion": "business-routed",
+  "replaySourceSha256": "e0f6a06aca21bb925687ca283e1cf5229d984dd41b40e080871e701b2e5adf8d",
+  "maxOutputTokens": 160,
+  "casesSha256": "136dab6f63dd2ac8a1746b3407f21a5f870ef36da21d14ae23a2024e361a1389",
+  "protocolSha256": "b1efa62f6d125b77e3346da7af4b1eb2124aafefb148b4123391c8197cc65d95",
+  "retrieverSha256": "d47037705678f4e2be1216dde882432901de628926b67396a93b0cc0f91f7630",
+  "retrieverMinTerms": 2,
+  "snapshot": {
+    "mysql": "8.0.45",
+    "documentChunks": 16,
+    "purchaseOrders": 2
+  },
+  "expectedRows": 6,
+  "results": [
+    {
+      "id": "B01",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "2026年10月已审核待入库的采购单，人民币金额合计是多少？",
+      "expected": "51264.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": {
+        "value": 51264.0,
+        "币种": "CNY"
+      },
+      "modelMs": 7086.8,
+      "retrievalMs": 0,
+      "toolMs": 295.7,
+      "tokens": {
+        "prompt_tokens": 153,
+        "completion_tokens": 28,
+        "total_tokens": 181
+      },
+      "raw": "{\n  \"answer\": \"51264.0\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "51264.0",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B02",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "物料1000001当前账面库存总数量是多少？",
+      "expected": "103.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": {
+        "qtyTotal": 103.0
+      },
+      "modelMs": 3092.2,
+      "retrievalMs": 0,
+      "toolMs": 84.0,
+      "tokens": {
+        "prompt_tokens": 141,
+        "completion_tokens": 17,
+        "total_tokens": 158
+      },
+      "raw": "{\"answer\":\"103.0\",\"citations\":[],\"status\":\"answer\"}",
+      "answer": {
+        "answer": "103.0",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true
+      }
+    },
+    {
+      "id": "B03",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "物料1000003现在可以使用的库存量是多少？",
+      "expected": "109.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": {
+        "availableTotal": 109.0
+      },
+      "modelMs": 11698.1,
+      "retrievalMs": 0,
+      "toolMs": 54.5,
+      "tokens": {
+        "prompt_tokens": 139,
+        "completion_tokens": 26,
+        "total_tokens": 165
+      },
+      "raw": "{\n  \"answer\": \"109.0\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "109.0",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true
+      }
+    },
+    {
+      "id": "B04",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "采购订单PO20261018000002的原币总额是多少？请给出币种。",
+      "expected": "7200.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": {
+        "totalAmount": "7200.0000",
+        "币种": "USD"
+      },
+      "modelMs": 10583.5,
+      "retrievalMs": 0,
+      "toolMs": 185.1,
+      "tokens": {
+        "prompt_tokens": 162,
+        "completion_tokens": 30,
+        "total_tokens": 192
+      },
+      "raw": "{\n  \"answer\": \"7200.0000\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "7200.0000",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B05",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "供应商3000002的档案里，结算币种是什么？",
+      "expected": "USD",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": {
+        "currency": "USD"
+      },
+      "modelMs": 3856.2,
+      "retrievalMs": 0,
+      "toolMs": 189.3,
+      "tokens": {
+        "prompt_tokens": 138,
+        "completion_tokens": 22,
+        "total_tokens": 160
+      },
+      "raw": "{\n  \"answer\": \"USD\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "USD",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true
+      }
+    },
+    {
+      "id": "B06",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "采购单PO20261018000001的期望到货是哪一天？",
+      "expected": "2026-10-30",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": {
+        "expectDate": "2026-10-30T00:00:00.000+08:00"
+      },
+      "modelMs": 8351.7,
+      "retrievalMs": 0,
+      "toolMs": 110.4,
+      "tokens": {
+        "prompt_tokens": 175,
+        "completion_tokens": 50,
+        "total_tokens": 225
+      },
+      "raw": "{\n  \"answer\": \"2026-10-30T00:00:00.000+08:00\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "2026-10-30T00:00:00.000+08:00",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true
+      }
+    }
+  ],
+  "summary": {
+    "rag_tools": {
+      "byKind": {
+        "doc": {
+          "n": 0,
+          "passed": 0
+        },
+        "business": {
+          "n": 6,
+          "passed": 4
+        },
+        "oob": {
+          "n": 0,
+          "passed": 0
+        }
+      },
+      "medianModelMs": 7719,
+      "malformed": 0
+    }
+  }
+}

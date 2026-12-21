@@ -228,7 +228,7 @@ def main() -> int:
 
     print("\n----- 汇总 -----")
     print(f"文档类 {agg['docCount']} 题：hit@1={agg['hit1']:.1%}  hit@3={agg['hit3']:.1%}  "
-          f"recall@{args.top_k}={agg['recall']:.1%}  引用准确率(precision@{args.top_k})={agg['precision']:.1%}  MRR={agg['mrr']:.3f}")
+          f"recall@{args.top_k}={agg['recall']:.1%}  检索精确率(precision@{args.top_k})={agg['precision']:.1%}  MRR={agg['mrr']:.3f}")
     print(f"知识库外 {agg['oobCount']} 题：可被当依据的误召回 {agg['oobFalseHit']} 题（top1 最高分 {agg['oobTopScoreMax']}）")
     print(f"相关性闸门：文档类 top1 判 strong {agg['docStrongRate']:.1%}；"
           f"库外题 strong 命中 {agg['oobFalseHit']}/{agg['oobCount']}")

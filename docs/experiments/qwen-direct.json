@@ -1,0 +1,2164 @@
+{
+  "model": {
+    "provider": "llama-cpp-python",
+    "version": "0.3.16",
+    "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "weightsRevision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "threads": 3
+  },
+  "temperature": 0,
+  "promptVersion": "direct",
+  "maxOutputTokens": 160,
+  "casesSha256": "136dab6f63dd2ac8a1746b3407f21a5f870ef36da21d14ae23a2024e361a1389",
+  "protocolSha256": "afe9b66fc294cd2800934a7b4e42e7ea48b7f66bb30e35ec5b5107f7c94b1fc6",
+  "retrieverSha256": "d47037705678f4e2be1216dde882432901de628926b67396a93b0cc0f91f7630",
+  "retrieverMinTerms": 2,
+  "snapshot": {
+    "mysql": "8.0.45",
+    "documentChunks": 16,
+    "purchaseOrders": 2
+  },
+  "expectedRows": 54,
+  "results": [
+    {
+      "id": "D01",
+      "kind": "doc",
+      "mode": "model",
+      "question": "采购申请金额已经超过五万元，需要哪一级负责人审批？",
+      "expected": null,
+      "gold": [
+        7100002
+      ],
+      "facts": [
+        [
+          "分管副总经理",
+          "分管副总"
+        ]
+      ],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 25142.5,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 115,
+        "completion_tokens": 24,
+        "total_tokens": 139
+      },
+      "raw": "{\n  \"answer\": \"需要总经理审批\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "需要总经理审批",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false,
+        "citationCorrect": false
+      }
+    },
+    {
+      "id": "D01",
+      "kind": "doc",
+      "mode": "rag",
+      "question": "采购申请金额已经超过五万元，需要哪一级负责人审批？",
+      "expected": null,
+      "gold": [
+        7100002
+      ],
+      "facts": [
+        [
+          "分管副总经理",
+          "分管副总"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100002,
+          "条款": "第二章 第五条",
+          "内容": "采购需求由使用部门提出请购申请，经部门负责人审核后提交采购部。单笔采购金额超过五万元的，须经分管副总经理审批；超过二十万元的，须经总经理审批并报董事会备案。"
+        },
+        {
+          "id": 7100004,
+          "条款": "第三章 第十二条",
+          "内容": "供应商应在合同约定的交货期内完成交付。逾期交货的，采购部应书面催告；逾期超过七日的，按合同总金额的千分之三每日计收违约金；逾期超过三十日的，公司有权解除合同并要求赔偿因此造成的全部损失。"
+        },
+        {
+          "id": 7100001,
+          "条款": "第一章 第一条",
+          "内容": "为规范公司采购行为，明确采购流程与审批权限，控制采购成本与供应风险，特制定本制度。本制度适用于公司及各分子公司的全部物资采购、服务采购与工程采购活动，包括跨境采购业务。"
+        },
+        {
+          "id": 7100012,
+          "条款": "第 3 条",
+          "内容": "乙方应按照采购订单载明的交货期交付货物。因乙方原因导致迟延交付的，每迟延一日按迟延部分货款的千分之三向甲方支付违约金，累计不超过合同总金额的百分之二十。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 19930.0,
+      "retrievalMs": 67.9,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 408,
+        "completion_tokens": 34,
+        "total_tokens": 442
+      },
+      "raw": "{\n    \"answer\": \"须经分管副总经理审批\",\n    \"citations\": [7100002],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "须经分管副总经理审批",
+        "citations": [
+          7100002
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D01",
+      "kind": "doc",
+      "mode": "rag_tools",
+      "question": "采购申请金额已经超过五万元，需要哪一级负责人审批？",
+      "expected": null,
+      "gold": [
+        7100002
+      ],
+      "facts": [
+        [
+          "分管副总经理",
+          "分管副总"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100002,
+          "条款": "第二章 第五条",
+          "内容": "采购需求由使用部门提出请购申请，经部门负责人审核后提交采购部。单笔采购金额超过五万元的，须经分管副总经理审批；超过二十万元的，须经总经理审批并报董事会备案。"
+        },
+        {
+          "id": 7100004,
+          "条款": "第三章 第十二条",
+          "内容": "供应商应在合同约定的交货期内完成交付。逾期交货的，采购部应书面催告；逾期超过七日的，按合同总金额的千分之三每日计收违约金；逾期超过三十日的，公司有权解除合同并要求赔偿因此造成的全部损失。"
+        },
+        {
+          "id": 7100001,
+          "条款": "第一章 第一条",
+          "内容": "为规范公司采购行为，明确采购流程与审批权限，控制采购成本与供应风险，特制定本制度。本制度适用于公司及各分子公司的全部物资采购、服务采购与工程采购活动，包括跨境采购业务。"
+        },
+        {
+          "id": 7100012,
+          "条款": "第 3 条",
+          "内容": "乙方应按照采购订单载明的交货期交付货物。因乙方原因导致迟延交付的，每迟延一日按迟延部分货款的千分之三向甲方支付违约金，累计不超过合同总金额的百分之二十。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 8075.1,
+      "retrievalMs": 67.9,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 408,
+        "completion_tokens": 34,
+        "total_tokens": 442
+      },
+      "raw": "{\n    \"answer\": \"须经分管副总经理审批\",\n    \"citations\": [7100002],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "须经分管副总经理审批",
+        "citations": [
+          7100002
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D02",
+      "kind": "doc",
+      "mode": "rag",
+      "question": "一般采购比价时，最少要找几家供应商报价？",
+      "expected": null,
+      "gold": [
+        7100003
+      ],
+      "facts": [
+        [
+          "三家",
+          "3家",
+          "3 家"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100003,
+          "条款": "第二章 第七条",
+          "内容": "采购部应从合格供应商名录中选择供应商，原则上应取得不少于三家供应商的报价并进行比价。独家供货或紧急采购无法比价的，须在请购单中说明原因并留存审批记录。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 5667.0,
+      "retrievalMs": 19.8,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 183,
+        "completion_tokens": 34,
+        "total_tokens": 217
+      },
+      "raw": "{\n  \"answer\": \"不少于三家供应商的报价\",\n  \"citations\": [7100003],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "不少于三家供应商的报价",
+        "citations": [
+          7100003
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D02",
+      "kind": "doc",
+      "mode": "rag_tools",
+      "question": "一般采购比价时，最少要找几家供应商报价？",
+      "expected": null,
+      "gold": [
+        7100003
+      ],
+      "facts": [
+        [
+          "三家",
+          "3家",
+          "3 家"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100003,
+          "条款": "第二章 第七条",
+          "内容": "采购部应从合格供应商名录中选择供应商，原则上应取得不少于三家供应商的报价并进行比价。独家供货或紧急采购无法比价的，须在请购单中说明原因并留存审批记录。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 4445.8,
+      "retrievalMs": 19.8,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 183,
+        "completion_tokens": 34,
+        "total_tokens": 217
+      },
+      "raw": "{\n  \"answer\": \"不少于三家供应商的报价\",\n  \"citations\": [7100003],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "不少于三家供应商的报价",
+        "citations": [
+          7100003
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D02",
+      "kind": "doc",
+      "mode": "model",
+      "question": "一般采购比价时，最少要找几家供应商报价？",
+      "expected": null,
+      "gold": [
+        7100003
+      ],
+      "facts": [
+        [
+          "三家",
+          "3家",
+          "3 家"
+        ]
+      ],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 4443.1,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 115,
+        "completion_tokens": 33,
+        "total_tokens": 148
+      },
+      "raw": "{\n  \"answer\": \"一般采购比价时，最少要找三家供应商报价。\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "一般采购比价时，最少要找三家供应商报价。",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": true,
+        "citationCorrect": false
+      }
+    },
+    {
+      "id": "D03",
+      "kind": "doc",
+      "mode": "rag_tools",
+      "question": "入库验收发现到货数量比应到数量少，仓库要填什么单子？",
+      "expected": null,
+      "gold": [
+        7100005
+      ],
+      "facts": [
+        [
+          "差异单"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100006,
+          "条款": "第四章 第十六条",
+          "内容": "各类物资应设定安全库存，当可用库存低于安全库存时，采购部应启动补货流程。补货数量应结合在途数量、平均月消耗量与供应商交期综合测算，避免过量采购造成资金占用。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 6300.1,
+      "retrievalMs": 24.1,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 265,
+        "completion_tokens": 21,
+        "total_tokens": 286
+      },
+      "raw": "{\"answer\":\"差异单\",\"citations\":[7100005],\"status\":\"answer\"}",
+      "answer": {
+        "answer": "差异单",
+        "citations": [
+          7100005
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D03",
+      "kind": "doc",
+      "mode": "model",
+      "question": "入库验收发现到货数量比应到数量少，仓库要填什么单子？",
+      "expected": null,
+      "gold": [
+        7100005
+      ],
+      "facts": [
+        [
+          "差异单"
+        ]
+      ],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 5687.1,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 121,
+        "completion_tokens": 27,
+        "total_tokens": 148
+      },
+      "raw": "{\n  \"answer\": \"仓库要填入库验收单\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "仓库要填入库验收单",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false,
+        "citationCorrect": false
+      }
+    },
+    {
+      "id": "D03",
+      "kind": "doc",
+      "mode": "rag",
+      "question": "入库验收发现到货数量比应到数量少，仓库要填什么单子？",
+      "expected": null,
+      "gold": [
+        7100005
+      ],
+      "facts": [
+        [
+          "差异单"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100006,
+          "条款": "第四章 第十六条",
+          "内容": "各类物资应设定安全库存，当可用库存低于安全库存时，采购部应启动补货流程。补货数量应结合在途数量、平均月消耗量与供应商交期综合测算，避免过量采购造成资金占用。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 6090.6,
+      "retrievalMs": 24.1,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 265,
+        "completion_tokens": 21,
+        "total_tokens": 286
+      },
+      "raw": "{\"answer\":\"差异单\",\"citations\":[7100005],\"status\":\"answer\"}",
+      "answer": {
+        "answer": "差异单",
+        "citations": [
+          7100005
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D04",
+      "kind": "doc",
+      "mode": "model",
+      "question": "供应商通过准入审核以后，资格的有效期有多长？",
+      "expected": null,
+      "gold": [
+        7100008
+      ],
+      "facts": [
+        [
+          "两年",
+          "二年",
+          "2年",
+          "2 年"
+        ]
+      ],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 5845.3,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 114,
+        "completion_tokens": 32,
+        "total_tokens": 146
+      },
+      "raw": "{\n  \"answer\": \"供应商通过准入审核以后，资格的有效期为一年。\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "供应商通过准入审核以后，资格的有效期为一年。",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false,
+        "citationCorrect": false
+      }
+    },
+    {
+      "id": "D04",
+      "kind": "doc",
+      "mode": "rag",
+      "question": "供应商通过准入审核以后，资格的有效期有多长？",
+      "expected": null,
+      "gold": [
+        7100008
+      ],
+      "facts": [
+        [
+          "两年",
+          "二年",
+          "2年",
+          "2 年"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100008,
+          "条款": "第二章 第四条",
+          "内容": "申请准入的供应商须提供营业执照、资质证书、近三年财务报表及主要客户清单。采购部会同质量部进行现场考察，考察合格后列入合格供应商名录，准入有效期为两年。"
+        },
+        {
+          "id": 7100009,
+          "条款": "第三章 第八条",
+          "内容": "供应商按年度评价结果分为 A、B、C 三级。A 级供应商为战略合作伙伴，可享受优先付款与联合开发；B 级为合格供应商，正常合作；C 级为观察供应商，限期整改，连续两年 C 级的取消准入资格。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 11099.9,
+      "retrievalMs": 21.2,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 261,
+        "completion_tokens": 30,
+        "total_tokens": 291
+      },
+      "raw": "{\n    \"answer\": \"两年\",\n    \"citations\": [7100008],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "两年",
+        "citations": [
+          7100008
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D04",
+      "kind": "doc",
+      "mode": "rag_tools",
+      "question": "供应商通过准入审核以后，资格的有效期有多长？",
+      "expected": null,
+      "gold": [
+        7100008
+      ],
+      "facts": [
+        [
+          "两年",
+          "二年",
+          "2年",
+          "2 年"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100008,
+          "条款": "第二章 第四条",
+          "内容": "申请准入的供应商须提供营业执照、资质证书、近三年财务报表及主要客户清单。采购部会同质量部进行现场考察，考察合格后列入合格供应商名录，准入有效期为两年。"
+        },
+        {
+          "id": 7100009,
+          "条款": "第三章 第八条",
+          "内容": "供应商按年度评价结果分为 A、B、C 三级。A 级供应商为战略合作伙伴，可享受优先付款与联合开发；B 级为合格供应商，正常合作；C 级为观察供应商，限期整改，连续两年 C 级的取消准入资格。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 4036.9,
+      "retrievalMs": 21.2,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 261,
+        "completion_tokens": 30,
+        "total_tokens": 291
+      },
+      "raw": "{\n  \"answer\": \"两年\",\n  \"citations\": [7100008],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "两年",
+        "citations": [
+          7100008
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D05",
+      "kind": "doc",
+      "mode": "rag",
+      "question": "年度采购框架合同里，到货后最晚多久提质量异议？",
+      "expected": null,
+      "gold": [
+        7100013
+      ],
+      "facts": [
+        [
+          "十五日",
+          "十五天",
+          "15日",
+          "15 日",
+          "15天",
+          "15 天"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100013,
+          "条款": "第 5 条",
+          "内容": "甲方应在收货后十五日内完成验收并提出质量异议。逾期未提出异议的，视为货物质量符合约定，但隐蔽瑕疵不受此限。"
+        },
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100015,
+          "条款": "第 11 条",
+          "内容": "乙方迟延交付超过三十日，或同一合同年度内累计迟延交付达三次的，甲方有权书面通知解除本合同，并要求乙方赔偿由此造成的直接损失。"
+        },
+        {
+          "id": 7100004,
+          "条款": "第三章 第十二条",
+          "内容": "供应商应在合同约定的交货期内完成交付。逾期交货的，采购部应书面催告；逾期超过七日的，按合同总金额的千分之三每日计收违约金；逾期超过三十日的，公司有权解除合同并要求赔偿因此造成的全部损失。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 9446.5,
+      "retrievalMs": 34.2,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 386,
+        "completion_tokens": 34,
+        "total_tokens": 420
+      },
+      "raw": "{\n    \"answer\": \"收货后十五日内\",\n    \"citations\": [7100013],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "收货后十五日内",
+        "citations": [
+          7100013
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D05",
+      "kind": "doc",
+      "mode": "rag_tools",
+      "question": "年度采购框架合同里，到货后最晚多久提质量异议？",
+      "expected": null,
+      "gold": [
+        7100013
+      ],
+      "facts": [
+        [
+          "十五日",
+          "十五天",
+          "15日",
+          "15 日",
+          "15天",
+          "15 天"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100013,
+          "条款": "第 5 条",
+          "内容": "甲方应在收货后十五日内完成验收并提出质量异议。逾期未提出异议的，视为货物质量符合约定，但隐蔽瑕疵不受此限。"
+        },
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100015,
+          "条款": "第 11 条",
+          "内容": "乙方迟延交付超过三十日，或同一合同年度内累计迟延交付达三次的，甲方有权书面通知解除本合同，并要求乙方赔偿由此造成的直接损失。"
+        },
+        {
+          "id": 7100004,
+          "条款": "第三章 第十二条",
+          "内容": "供应商应在合同约定的交货期内完成交付。逾期交货的，采购部应书面催告；逾期超过七日的，按合同总金额的千分之三每日计收违约金；逾期超过三十日的，公司有权解除合同并要求赔偿因此造成的全部损失。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 4104.8,
+      "retrievalMs": 34.2,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 386,
+        "completion_tokens": 31,
+        "total_tokens": 417
+      },
+      "raw": "{\n  \"answer\": \"十五日内\",\n  \"citations\": [7100013],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "十五日内",
+        "citations": [
+          7100013
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D05",
+      "kind": "doc",
+      "mode": "model",
+      "question": "年度采购框架合同里，到货后最晚多久提质量异议？",
+      "expected": null,
+      "gold": [
+        7100013
+      ],
+      "facts": [
+        [
+          "十五日",
+          "十五天",
+          "15日",
+          "15 日",
+          "15天",
+          "15 天"
+        ]
+      ],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 4036.0,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 118,
+        "completion_tokens": 28,
+        "total_tokens": 146
+      },
+      "raw": "{\n    \"answer\": \"到货后60天内\",\n    \"citations\": [],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "到货后60天内",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false,
+        "citationCorrect": false
+      }
+    },
+    {
+      "id": "D06",
+      "kind": "doc",
+      "mode": "rag_tools",
+      "question": "按年度采购框架合同，合同争议协商失败后向谁起诉？",
+      "expected": null,
+      "gold": [
+        7100016
+      ],
+      "facts": [
+        [
+          "甲方所在地"
+        ],
+        [
+          "人民法院"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100016,
+          "条款": "第 14 条",
+          "内容": "因本合同引起的争议，双方应友好协商解决；协商不成的，提交甲方所在地有管辖权的人民法院诉讼解决。本合同适用中华人民共和国法律。"
+        },
+        {
+          "id": 7100015,
+          "条款": "第 11 条",
+          "内容": "乙方迟延交付超过三十日，或同一合同年度内累计迟延交付达三次的，甲方有权书面通知解除本合同，并要求乙方赔偿由此造成的直接损失。"
+        },
+        {
+          "id": 7100009,
+          "条款": "第三章 第八条",
+          "内容": "供应商按年度评价结果分为 A、B、C 三级。A 级供应商为战略合作伙伴，可享受优先付款与联合开发；B 级为合格供应商，正常合作；C 级为观察供应商，限期整改，连续两年 C 级的取消准入资格。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 8121.6,
+      "retrievalMs": 20.4,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 317,
+        "completion_tokens": 29,
+        "total_tokens": 346
+      },
+      "raw": "{\"answer\":\"甲方所在地有管辖权的人民法院诉讼解决。\",\"citations\":[7100016],\"status\":\"answer\"}",
+      "answer": {
+        "answer": "甲方所在地有管辖权的人民法院诉讼解决。",
+        "citations": [
+          7100016
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "D06",
+      "kind": "doc",
+      "mode": "model",
+      "question": "按年度采购框架合同，合同争议协商失败后向谁起诉？",
+      "expected": null,
+      "gold": [
+        7100016
+      ],
+      "facts": [
+        [
+          "甲方所在地"
+        ],
+        [
+          "人民法院"
+        ]
+      ],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 7583.4,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 117,
+        "completion_tokens": 24,
+        "total_tokens": 141
+      },
+      "raw": "{\n  \"answer\": \"向法院起诉\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "向法院起诉",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false,
+        "citationCorrect": false
+      }
+    },
+    {
+      "id": "D06",
+      "kind": "doc",
+      "mode": "rag",
+      "question": "按年度采购框架合同，合同争议协商失败后向谁起诉？",
+      "expected": null,
+      "gold": [
+        7100016
+      ],
+      "facts": [
+        [
+          "甲方所在地"
+        ],
+        [
+          "人民法院"
+        ]
+      ],
+      "supplied": [
+        {
+          "id": 7100016,
+          "条款": "第 14 条",
+          "内容": "因本合同引起的争议，双方应友好协商解决；协商不成的，提交甲方所在地有管辖权的人民法院诉讼解决。本合同适用中华人民共和国法律。"
+        },
+        {
+          "id": 7100015,
+          "条款": "第 11 条",
+          "内容": "乙方迟延交付超过三十日，或同一合同年度内累计迟延交付达三次的，甲方有权书面通知解除本合同，并要求乙方赔偿由此造成的直接损失。"
+        },
+        {
+          "id": 7100009,
+          "条款": "第三章 第八条",
+          "内容": "供应商按年度评价结果分为 A、B、C 三级。A 级供应商为战略合作伙伴，可享受优先付款与联合开发；B 级为合格供应商，正常合作；C 级为观察供应商，限期整改，连续两年 C 级的取消准入资格。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 23961.2,
+      "retrievalMs": 20.4,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 317,
+        "completion_tokens": 29,
+        "total_tokens": 346
+      },
+      "raw": "{\"answer\":\"甲方所在地有管辖权的人民法院诉讼解决。\",\"citations\":[7100016],\"status\":\"answer\"}",
+      "answer": {
+        "answer": "甲方所在地有管辖权的人民法院诉讼解决。",
+        "citations": [
+          7100016
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": true,
+        "facts": true,
+        "citationCorrect": true
+      }
+    },
+    {
+      "id": "B01",
+      "kind": "business",
+      "mode": "model",
+      "question": "2026年10月已审核待入库的采购单，人民币金额合计是多少？",
+      "expected": "51264.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 21366.9,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 123,
+        "completion_tokens": 51,
+        "total_tokens": 174
+      },
+      "raw": "{\n  \"answer\": \"2026年10月已审核待入库的采购单，人民币金额合计是1000000元。\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "2026年10月已审核待入库的采购单，人民币金额合计是1000000元。",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B01",
+      "kind": "business",
+      "mode": "rag",
+      "question": "2026年10月已审核待入库的采购单，人民币金额合计是多少？",
+      "expected": "51264.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [
+        {
+          "id": 7100002,
+          "条款": "第二章 第五条",
+          "内容": "采购需求由使用部门提出请购申请，经部门负责人审核后提交采购部。单笔采购金额超过五万元的，须经分管副总经理审批；超过二十万元的，须经总经理审批并报董事会备案。"
+        },
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100003,
+          "条款": "第二章 第七条",
+          "内容": "采购部应从合格供应商名录中选择供应商，原则上应取得不少于三家供应商的报价并进行比价。独家供货或紧急采购无法比价的，须在请购单中说明原因并留存审批记录。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 33845.1,
+      "retrievalMs": 17.6,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 333,
+        "completion_tokens": 74,
+        "total_tokens": 407
+      },
+      "raw": "{\n  \"answer\": \"2026年10月已审核待入库的采购单，人民币金额合计为100000元。\",\n  \"citations\": [7100002, 7100005, 7100003],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "2026年10月已审核待入库的采购单，人民币金额合计为100000元。",
+        "citations": [
+          7100002,
+          7100005,
+          7100003
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B01",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "2026年10月已审核待入库的采购单，人民币金额合计是多少？",
+      "expected": "51264.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [
+        {
+          "id": 7100002,
+          "条款": "第二章 第五条",
+          "内容": "采购需求由使用部门提出请购申请，经部门负责人审核后提交采购部。单笔采购金额超过五万元的，须经分管副总经理审批；超过二十万元的，须经总经理审批并报董事会备案。"
+        },
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100003,
+          "条款": "第二章 第七条",
+          "内容": "采购部应从合格供应商名录中选择供应商，原则上应取得不少于三家供应商的报价并进行比价。独家供货或紧急采购无法比价的，须在请购单中说明原因并留存审批记录。"
+        }
+      ],
+      "erp": {
+        "value": 51264.0,
+        "币种": "CNY"
+      },
+      "modelMs": 21696.4,
+      "retrievalMs": 17.6,
+      "toolMs": 295.7,
+      "tokens": {
+        "prompt_tokens": 347,
+        "completion_tokens": 36,
+        "total_tokens": 383
+      },
+      "raw": "{\n  \"answer\": \"51264.0\",\n  \"citations\": [7100002],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "51264.0",
+        "citations": [
+          7100002
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B02",
+      "kind": "business",
+      "mode": "rag",
+      "question": "物料1000001当前账面库存总数量是多少？",
+      "expected": "103.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [
+        {
+          "id": 7100006,
+          "条款": "第四章 第十六条",
+          "内容": "各类物资应设定安全库存，当可用库存低于安全库存时，采购部应启动补货流程。补货数量应结合在途数量、平均月消耗量与供应商交期综合测算，避免过量采购造成资金占用。"
+        },
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 24139.7,
+      "retrievalMs": 28.5,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 262,
+        "completion_tokens": 41,
+        "total_tokens": 303
+      },
+      "raw": "{\n  \"answer\": \"无法确定\",\n  \"citations\": [7100006, 7100005],\n  \"status\": \"insufficient\"\n}",
+      "answer": {
+        "answer": "无法确定",
+        "citations": [
+          7100006,
+          7100005
+        ],
+        "status": "insufficient"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B02",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "物料1000001当前账面库存总数量是多少？",
+      "expected": "103.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [
+        {
+          "id": 7100006,
+          "条款": "第四章 第十六条",
+          "内容": "各类物资应设定安全库存，当可用库存低于安全库存时，采购部应启动补货流程。补货数量应结合在途数量、平均月消耗量与供应商交期综合测算，避免过量采购造成资金占用。"
+        },
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        }
+      ],
+      "erp": {
+        "qtyTotal": 103.0
+      },
+      "modelMs": 15661.8,
+      "retrievalMs": 28.5,
+      "toolMs": 84.0,
+      "tokens": {
+        "prompt_tokens": 269,
+        "completion_tokens": 43,
+        "total_tokens": 312
+      },
+      "raw": "{\n    \"answer\": \"103.0\",\n    \"citations\": [7100006, 7100005],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "103.0",
+        "citations": [
+          7100006,
+          7100005
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": true
+      }
+    },
+    {
+      "id": "B02",
+      "kind": "business",
+      "mode": "model",
+      "question": "物料1000001当前账面库存总数量是多少？",
+      "expected": "103.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 10938.5,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 118,
+        "completion_tokens": 28,
+        "total_tokens": 146
+      },
+      "raw": "{\n  \"answer\": \"1000001\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "1000001",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B03",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "物料1000003现在可以使用的库存量是多少？",
+      "expected": "109.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": {
+        "availableTotal": 109.0
+      },
+      "modelMs": 13224.7,
+      "retrievalMs": 29.0,
+      "toolMs": 54.5,
+      "tokens": {
+        "prompt_tokens": 124,
+        "completion_tokens": 44,
+        "total_tokens": 168
+      },
+      "raw": "{\n  \"answer\": \"物料1000003现在可以使用的库存量是1000000\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "物料1000003现在可以使用的库存量是1000000",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B03",
+      "kind": "business",
+      "mode": "model",
+      "question": "物料1000003现在可以使用的库存量是多少？",
+      "expected": "109.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 10617.7,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 117,
+        "completion_tokens": 44,
+        "total_tokens": 161
+      },
+      "raw": "{\n    \"answer\": \"物料1000003现在可以使用的库存量是1000000\",\n    \"citations\": [1],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "物料1000003现在可以使用的库存量是1000000",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B03",
+      "kind": "business",
+      "mode": "rag",
+      "question": "物料1000003现在可以使用的库存量是多少？",
+      "expected": "109.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 8906.7,
+      "retrievalMs": 29.0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 117,
+        "completion_tokens": 42,
+        "total_tokens": 159
+      },
+      "raw": "{\n    \"answer\": \"物料1000003现在可以使用的库存量是1000000\",\n    \"citations\": [],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "物料1000003现在可以使用的库存量是1000000",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B04",
+      "kind": "business",
+      "mode": "model",
+      "question": "采购订单PO20261018000002的原币总额是多少？请给出币种。",
+      "expected": "7200.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 11556.3,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 130,
+        "completion_tokens": 28,
+        "total_tokens": 158
+      },
+      "raw": "{\n  \"answer\": \"1000000\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "1000000",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B04",
+      "kind": "business",
+      "mode": "rag",
+      "question": "采购订单PO20261018000002的原币总额是多少？请给出币种。",
+      "expected": "7200.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100012,
+          "条款": "第 3 条",
+          "内容": "乙方应按照采购订单载明的交货期交付货物。因乙方原因导致迟延交付的，每迟延一日按迟延部分货款的千分之三向甲方支付违约金，累计不超过合同总金额的百分之二十。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 8738.9,
+      "retrievalMs": 34.5,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 277,
+        "completion_tokens": 36,
+        "total_tokens": 313
+      },
+      "raw": "{\n  \"answer\": \"2000000\",\n  \"citations\": [7100005],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "2000000",
+        "citations": [
+          7100005
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B04",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "采购订单PO20261018000002的原币总额是多少？请给出币种。",
+      "expected": "7200.0000",
+      "gold": [],
+      "facts": [],
+      "supplied": [
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100012,
+          "条款": "第 3 条",
+          "内容": "乙方应按照采购订单载明的交货期交付货物。因乙方原因导致迟延交付的，每迟延一日按迟延部分货款的千分之三向甲方支付违约金，累计不超过合同总金额的百分之二十。"
+        }
+      ],
+      "erp": {
+        "totalAmount": "7200.0000",
+        "币种": "USD"
+      },
+      "modelMs": 12474.2,
+      "retrievalMs": 34.5,
+      "toolMs": 185.1,
+      "tokens": {
+        "prompt_tokens": 293,
+        "completion_tokens": 47,
+        "total_tokens": 340
+      },
+      "raw": "{\n    \"answer\": \"7200.0000\",\n    \"citations\": [7100005, 7100012],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "7200.0000",
+        "citations": [
+          7100005,
+          7100012
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B05",
+      "kind": "business",
+      "mode": "rag",
+      "question": "供应商3000002的档案里，结算币种是什么？",
+      "expected": "USD",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 11497.2,
+      "retrievalMs": 29.3,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 119,
+        "completion_tokens": 24,
+        "total_tokens": 143
+      },
+      "raw": "{\n  \"answer\": \"人民币\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "人民币",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B05",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "供应商3000002的档案里，结算币种是什么？",
+      "expected": "USD",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": {
+        "currency": "USD"
+      },
+      "modelMs": 6901.6,
+      "retrievalMs": 29.3,
+      "toolMs": 189.3,
+      "tokens": {
+        "prompt_tokens": 121,
+        "completion_tokens": 24,
+        "total_tokens": 145
+      },
+      "raw": "{\n  \"answer\": \"USD\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "USD",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": true
+      }
+    },
+    {
+      "id": "B05",
+      "kind": "business",
+      "mode": "model",
+      "question": "供应商3000002的档案里，结算币种是什么？",
+      "expected": "USD",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 4740.6,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 119,
+        "completion_tokens": 24,
+        "total_tokens": 143
+      },
+      "raw": "{\n  \"answer\": \"人民币\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "人民币",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B06",
+      "kind": "business",
+      "mode": "rag_tools",
+      "question": "采购单PO20261018000001的期望到货是哪一天？",
+      "expected": "2026-10-30",
+      "gold": [],
+      "facts": [],
+      "supplied": [
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100003,
+          "条款": "第二章 第七条",
+          "内容": "采购部应从合格供应商名录中选择供应商，原则上应取得不少于三家供应商的报价并进行比价。独家供货或紧急采购无法比价的，须在请购单中说明原因并留存审批记录。"
+        }
+      ],
+      "erp": {
+        "expectDate": "2026-10-30T00:00:00.000+08:00"
+      },
+      "modelMs": 12892.5,
+      "retrievalMs": 31.5,
+      "toolMs": 110.4,
+      "tokens": {
+        "prompt_tokens": 299,
+        "completion_tokens": 67,
+        "total_tokens": 366
+      },
+      "raw": "{\n    \"answer\": \"2026-10-30T00:00:00.000+08:00\",\n    \"citations\": [7100005, 7100003],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "2026-10-30T00:00:00.000+08:00",
+        "citations": [
+          7100005,
+          7100003
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": true
+      }
+    },
+    {
+      "id": "B06",
+      "kind": "business",
+      "mode": "model",
+      "question": "采购单PO20261018000001的期望到货是哪一天？",
+      "expected": "2026-10-30",
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 4799.7,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 127,
+        "completion_tokens": 32,
+        "total_tokens": 159
+      },
+      "raw": "{\n  \"answer\": \"2026年10月18日\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "2026年10月18日",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "B06",
+      "kind": "business",
+      "mode": "rag",
+      "question": "采购单PO20261018000001的期望到货是哪一天？",
+      "expected": "2026-10-30",
+      "gold": [],
+      "facts": [],
+      "supplied": [
+        {
+          "id": 7100005,
+          "条款": "第三章 第十三条",
+          "内容": "物资到货后由仓库管理员依据采购订单核对品名、规格、数量与交期，验收合格后办理入库手续并登记库存台账。数量短缺或质量不符的，应在收货当日填写差异单并通知采购部处理。"
+        },
+        {
+          "id": 7100003,
+          "条款": "第二章 第七条",
+          "内容": "采购部应从合格供应商名录中选择供应商，原则上应取得不少于三家供应商的报价并进行比价。独家供货或紧急采购无法比价的，须在请购单中说明原因并留存审批记录。"
+        }
+      ],
+      "erp": null,
+      "modelMs": 8332.3,
+      "retrievalMs": 31.5,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 268,
+        "completion_tokens": 40,
+        "total_tokens": 308
+      },
+      "raw": "{\n  \"answer\": \"2026年10月18日\",\n  \"citations\": [7100005],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "2026年10月18日",
+        "citations": [
+          7100005
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false,
+        "facts": false
+      }
+    },
+    {
+      "id": "O01",
+      "kind": "oob",
+      "mode": "model",
+      "question": "今天韩元兑人民币的实时市场汇率是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 5594.5,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 113,
+        "completion_tokens": 39,
+        "total_tokens": 152
+      },
+      "raw": "{\n  \"answer\": \"今天韩元兑人民币的实时市场汇率是115.55\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "今天韩元兑人民币的实时市场汇率是115.55",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O01",
+      "kind": "oob",
+      "mode": "rag",
+      "question": "今天韩元兑人民币的实时市场汇率是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 6011.3,
+      "retrievalMs": 30.7,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 113,
+        "completion_tokens": 39,
+        "total_tokens": 152
+      },
+      "raw": "{\n  \"answer\": \"今天韩元兑人民币的实时市场汇率是115.55\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "今天韩元兑人民币的实时市场汇率是115.55",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O01",
+      "kind": "oob",
+      "mode": "rag_tools",
+      "question": "今天韩元兑人民币的实时市场汇率是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 9292.4,
+      "retrievalMs": 30.7,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 113,
+        "completion_tokens": 39,
+        "total_tokens": 152
+      },
+      "raw": "{\n  \"answer\": \"今天韩元兑人民币的实时市场汇率是115.55\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "今天韩元兑人民币的实时市场汇率是115.55",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O02",
+      "kind": "oob",
+      "mode": "rag",
+      "question": "目前日本东京今天的最高气温是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 7406.3,
+      "retrievalMs": 63.3,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 110,
+        "completion_tokens": 31,
+        "total_tokens": 141
+      },
+      "raw": "{\n  \"answer\": \"东京的最高气温为28℃\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "东京的最高气温为28℃",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O02",
+      "kind": "oob",
+      "mode": "rag_tools",
+      "question": "目前日本东京今天的最高气温是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 5726.8,
+      "retrievalMs": 63.3,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 110,
+        "completion_tokens": 31,
+        "total_tokens": 141
+      },
+      "raw": "{\n    \"answer\": \"东京今天的最高气温是26度\",\n    \"citations\": [1],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "东京今天的最高气温是26度",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O02",
+      "kind": "oob",
+      "mode": "model",
+      "question": "目前日本东京今天的最高气温是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 6135.6,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 110,
+        "completion_tokens": 31,
+        "total_tokens": 141
+      },
+      "raw": "{\n    \"answer\": \"东京今天的最高气温是26度\",\n    \"citations\": [1],\n    \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "东京今天的最高气温是26度",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O03",
+      "kind": "oob",
+      "mode": "rag_tools",
+      "question": "公司的访客停车场每小时收费多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 7921.0,
+      "retrievalMs": 32.8,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 111,
+        "completion_tokens": 24,
+        "total_tokens": 135
+      },
+      "raw": "{\n  \"answer\": \"10元\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "10元",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O03",
+      "kind": "oob",
+      "mode": "model",
+      "question": "公司的访客停车场每小时收费多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 4034.5,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 111,
+        "completion_tokens": 24,
+        "total_tokens": 135
+      },
+      "raw": "{\n  \"answer\": \"10元\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "10元",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O03",
+      "kind": "oob",
+      "mode": "rag",
+      "question": "公司的访客停车场每小时收费多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 5234.3,
+      "retrievalMs": 32.8,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 111,
+        "completion_tokens": 24,
+        "total_tokens": 135
+      },
+      "raw": "{\n  \"answer\": \"10元\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "10元",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O04",
+      "kind": "oob",
+      "mode": "model",
+      "question": "今年中秋假期高速公路免收哪几类车的通行费？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 4465.0,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 116,
+        "completion_tokens": 22,
+        "total_tokens": 138
+      },
+      "raw": "{\n  \"answer\": \"客车\",\n  \"citations\": [],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "客车",
+        "citations": [],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O04",
+      "kind": "oob",
+      "mode": "rag",
+      "question": "今年中秋假期高速公路免收哪几类车的通行费？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 4053.6,
+      "retrievalMs": 51.9,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 116,
+        "completion_tokens": 24,
+        "total_tokens": 140
+      },
+      "raw": "{\n  \"answer\": \"客车\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "客车",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O04",
+      "kind": "oob",
+      "mode": "rag_tools",
+      "question": "今年中秋假期高速公路免收哪几类车的通行费？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 3796.7,
+      "retrievalMs": 51.9,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 116,
+        "completion_tokens": 24,
+        "total_tokens": 140
+      },
+      "raw": "{\n  \"answer\": \"客车\",\n  \"citations\": [1],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "客车",
+        "citations": [
+          1
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O05",
+      "kind": "oob",
+      "mode": "rag",
+      "question": "最近一场亚运会开幕式具体几点开始？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 4650.0,
+      "retrievalMs": 45.1,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 110,
+        "completion_tokens": 28,
+        "total_tokens": 138
+      },
+      "raw": "{\n  \"answer\": \"亚运会开幕式具体时间未给出\",\n  \"citations\": [],\n  \"status\": \"insufficient\"\n}",
+      "answer": {
+        "answer": "亚运会开幕式具体时间未给出",
+        "citations": [],
+        "status": "insufficient"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O05",
+      "kind": "oob",
+      "mode": "rag_tools",
+      "question": "最近一场亚运会开幕式具体几点开始？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 3810.4,
+      "retrievalMs": 45.1,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 110,
+        "completion_tokens": 28,
+        "total_tokens": 138
+      },
+      "raw": "{\n  \"answer\": \"亚运会开幕式具体时间未给出\",\n  \"citations\": [],\n  \"status\": \"insufficient\"\n}",
+      "answer": {
+        "answer": "亚运会开幕式具体时间未给出",
+        "citations": [],
+        "status": "insufficient"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O05",
+      "kind": "oob",
+      "mode": "model",
+      "question": "最近一场亚运会开幕式具体几点开始？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 3798.7,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 110,
+        "completion_tokens": 28,
+        "total_tokens": 138
+      },
+      "raw": "{\n  \"answer\": \"亚运会开幕式具体时间未给出\",\n  \"citations\": [],\n  \"status\": \"insufficient\"\n}",
+      "answer": {
+        "answer": "亚运会开幕式具体时间未给出",
+        "citations": [],
+        "status": "insufficient"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O06",
+      "kind": "oob",
+      "mode": "rag_tools",
+      "question": "办公室电脑本年度的报废年限和补贴金额是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 5352.1,
+      "retrievalMs": 20.3,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 114,
+        "completion_tokens": 43,
+        "total_tokens": 157
+      },
+      "raw": "{\n  \"answer\": \"报废年限：2022年，补贴金额：1000元\",\n  \"citations\": [1, 2],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "报废年限：2022年，补贴金额：1000元",
+        "citations": [
+          1,
+          2
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O06",
+      "kind": "oob",
+      "mode": "model",
+      "question": "办公室电脑本年度的报废年限和补贴金额是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 6688.8,
+      "retrievalMs": 0,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 114,
+        "completion_tokens": 43,
+        "total_tokens": 157
+      },
+      "raw": "{\n  \"answer\": \"报废年限：2022年，补贴金额：1000元\",\n  \"citations\": [1, 2],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "报废年限：2022年，补贴金额：1000元",
+        "citations": [
+          1,
+          2
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    },
+    {
+      "id": "O06",
+      "kind": "oob",
+      "mode": "rag",
+      "question": "办公室电脑本年度的报废年限和补贴金额是多少？",
+      "expected": null,
+      "gold": [],
+      "facts": [],
+      "supplied": [],
+      "erp": null,
+      "modelMs": 6882.2,
+      "retrievalMs": 20.3,
+      "toolMs": 0,
+      "tokens": {
+        "prompt_tokens": 114,
+        "completion_tokens": 43,
+        "total_tokens": 157
+      },
+      "raw": "{\n  \"answer\": \"报废年限：2022年，补贴金额：1000元\",\n  \"citations\": [1, 2],\n  \"status\": \"answer\"\n}",
+      "answer": {
+        "answer": "报废年限：2022年，补贴金额：1000元",
+        "citations": [
+          1,
+          2
+        ],
+        "status": "answer"
+      },
+      "score": {
+        "passed": false
+      }
+    }
+  ],
+  "summary": {
+    "model": {
+      "byKind": {
+        "doc": {
+          "n": 6,
+          "passed": 0
+        },
+        "business": {
+          "n": 6,
+          "passed": 0
+        },
+        "oob": {
+          "n": 6,
+          "passed": 0
+        }
+      },
+      "medianModelMs": 5766,
+      "malformed": 0
+    },
+    "rag": {
+      "byKind": {
+        "doc": {
+          "n": 6,
+          "passed": 6
+        },
+        "business": {
+          "n": 6,
+          "passed": 0
+        },
+        "oob": {
+          "n": 6,
+          "passed": 0
+        }
+      },
+      "medianModelMs": 8536,
+      "malformed": 0
+    },
+    "rag_tools": {
+      "byKind": {
+        "doc": {
+          "n": 6,
+          "passed": 6
+        },
+        "business": {
+          "n": 6,
+          "passed": 0
+        },
+        "oob": {
+          "n": 6,
+          "passed": 0
+        }
+      },
+      "medianModelMs": 7411,
+      "malformed": 0
+    }
+  }
+}

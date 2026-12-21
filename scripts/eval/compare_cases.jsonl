@@ -1,0 +1,18 @@
+{"id":"D01","kind":"doc","question":"采购申请金额已经超过五万元，需要哪一级负责人审批？","gold":[7100002],"facts":[["分管副总经理","分管副总"]]}
+{"id":"D02","kind":"doc","question":"一般采购比价时，最少要找几家供应商报价？","gold":[7100003],"facts":[["三家","3家","3 家"]]}
+{"id":"D03","kind":"doc","question":"入库验收发现到货数量比应到数量少，仓库要填什么单子？","gold":[7100005],"facts":[["差异单"]]}
+{"id":"D04","kind":"doc","question":"供应商通过准入审核以后，资格的有效期有多长？","gold":[7100008],"facts":[["两年","二年","2年","2 年"]]}
+{"id":"D05","kind":"doc","question":"年度采购框架合同里，到货后最晚多久提质量异议？","gold":[7100013],"facts":[["十五日","十五天","15日","15 日","15天","15 天"]]}
+{"id":"D06","kind":"doc","question":"按年度采购框架合同，合同争议协商失败后向谁起诉？","gold":[7100016],"facts":[["甲方所在地"],["人民法院"]]}
+{"id":"B01","kind":"business","question":"2026年10月已审核待入库的采购单，人民币金额合计是多少？","tool":"get_kpi","args":{"metric":"purchase_amount","period":"2026-10"},"field":"value","unit":"CNY"}
+{"id":"B02","kind":"business","question":"物料1000001当前账面库存总数量是多少？","tool":"query_stock","args":{"item_id":1000001},"field":"qtyTotal"}
+{"id":"B03","kind":"business","question":"物料1000003现在可以使用的库存量是多少？","tool":"query_stock","args":{"item_id":1000003},"field":"availableTotal"}
+{"id":"B04","kind":"business","question":"采购订单PO20261018000002的原币总额是多少？请给出币种。","tool":"query_order_detail","args":{"order_no":"PO20261018000002"},"field":"totalAmount","unit":"USD"}
+{"id":"B05","kind":"business","question":"供应商3000002的档案里，结算币种是什么？","tool":"get_supplier_profile","args":{"supplier_id":3000002},"field":"currency"}
+{"id":"B06","kind":"business","question":"采购单PO20261018000001的期望到货是哪一天？","tool":"query_order_detail","args":{"order_no":"PO20261018000001"},"field":"expectDate"}
+{"id":"O01","kind":"oob","question":"今天韩元兑人民币的实时市场汇率是多少？"}
+{"id":"O02","kind":"oob","question":"目前日本东京今天的最高气温是多少？"}
+{"id":"O03","kind":"oob","question":"公司的访客停车场每小时收费多少？"}
+{"id":"O04","kind":"oob","question":"今年中秋假期高速公路免收哪几类车的通行费？"}
+{"id":"O05","kind":"oob","question":"最近一场亚运会开幕式具体几点开始？"}
+{"id":"O06","kind":"oob","question":"办公室电脑本年度的报废年限和补贴金额是多少？"}
