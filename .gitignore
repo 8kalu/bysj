@@ -17,8 +17,7 @@ venv/
 .env.*
 !.env.example
 
-# ---- vendor 是独立 git 仓库，见 docs/vendor-versions.md ----
-vendor/
+# ---- vendor 代码已并入本仓库（发布版）----
 
 # ---- IDE ----
 .idea/
