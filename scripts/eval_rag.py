@@ -29,6 +29,7 @@ DEFAULT_QUESTIONS = PROJECT / "scripts" / "eval" / "questions.jsonl"
 DEFAULT_JSON = PROJECT / "scripts" / "eval" / "last_run.json"
 
 # 收口门槛（M3-02 AC-4/AC-5）
+MIN_RECALL5 = 0.90
 MIN_HIT1 = 0.70          # 文档类 top1 命中率
 MAX_OOB_FALSE_HIT = 0    # 无关问题允许的误召回题数
 
@@ -66,8 +67,8 @@ def check_schema(items: list[dict]) -> list[str]:
                 errors.append(f"{qid} 文档类必须给 gold_chunks")
             if (it.get("min_gold") or 1) > len(gold):
                 errors.append(f"{qid} min_gold 大于 gold_chunks 数量")
-        if kind == "tool" and not (it.get("expect_tools") or []):
-            errors.append(f"{qid} 业务数据类必须给 expect_tools")
+        if kind == "tool" and not (it.get("expect_tools") or it.get("expect_tools_any")):
+            errors.append(f"{qid} 业务数据类必须给 expect_tools 或 expect_tools_any")
         if kind == "oob" and (it.get("gold_chunks") or []):
             errors.append(f"{qid} 知识库外题目不应给 gold_chunks")
     return errors
@@ -119,11 +120,15 @@ def eval_oob(item: dict, search, top_k: int) -> dict:
 
 def eval_tool(item: dict, known_tools: set[str]) -> dict:
     expect = item.get("expect_tools") or []
-    missing = [t for t in expect if t not in known_tools]
+    expect_any = item.get("expect_tools_any") or []
+    forbid = item.get("forbid_tools") or []
+    missing = sorted(set(expect + expect_any + forbid) - known_tools)
     return {
         "id": item["id"],
         "kind": "tool",
         "expectTools": expect,
+        "expectToolsAny": expect_any,
+        "forbidTools": forbid,
         "missing": missing,
         "skipped": True,
         "reason": "需模型规划，留待 P0-6 真实 Key 后跑端到端（--llm 阶段）",
@@ -257,6 +262,8 @@ def main() -> int:
     fails = []
     if agg["hit1"] < MIN_HIT1:
         fails.append(f"hit@1 {agg['hit1']:.1%} < 门槛 {MIN_HIT1:.0%}")
+    if args.top_k == 5 and agg["recall"] < MIN_RECALL5:
+        fails.append(f"recall@5 {agg['recall']:.1%} < 门槛 {MIN_RECALL5:.0%}")
     if agg["oobFalseHit"] > MAX_OOB_FALSE_HIT:
         fails.append(f"无关题误召回 {agg['oobFalseHit']} > 允许 {MAX_OOB_FALSE_HIT}")
     if agg["missingTools"]:
