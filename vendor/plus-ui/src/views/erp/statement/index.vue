@@ -1,7 +1,7 @@
 <template>
-  <div class="app-container statement-page">
+  <div class="erp-page app-container statement-page">
+    <ErpPageHeader title="供应商对账单" description="按供应商与月份核对已过账入库金额" />
     <div class="title-bar">
-      <h3>供应商对账单</h3>
       <span class="tip">按自然月统计已过账 / 已红冲入库单；红冲按净额冲减；金额按本位币汇总</span>
     </div>
 

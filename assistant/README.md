@@ -74,7 +74,10 @@ $env:ENABLE_DEBUG_TOOLS = "1"             # 仅本地联调需要 /debug/tool，
 | POST | `/chat/stream` | 验签 + 活跃 | SSE 版：首帧 `meta{runId,sessionId}`，随后 `step_start`/`step_end`/`block`/`done`；取消时 `cancelled` |
 | POST | `/chat/cancel` | 验签 + 活跃 + run 归属 | 取消生成：`{token, runId}` → `{status: cancelling/finished}`，重复取消幂等 |
 | POST | `/draft/confirm` | 验签 + 活跃 + 草稿归属 | 确认草稿 → 调 ERP 建单；可传 `exchangeRate` 覆盖草稿汇率 |
-| GET | `/audit/{session_id}` | 验签 + 活跃 + user_id 归属 | 查某会话审计，需 `?token=` 或 `Authorization: Bearer` |
+| POST | `/draft/preview` | 验签、活跃会话、草稿归属 | 核对汇率与本位币合计，计算结果供确认使用 |
+| GET | `/sessions/{session_id}` | Bearer 鉴权及会话归属 | 恢复当前用户最近六组完成的问答 |
+| GET | `/audit/{session_id}` | Bearer 鉴权，普通用户仅看自己的记录 | 查询对话、取消、条款编号与人工建单结果 |
+| GET | `/citations/{chunk_id}` | Bearer 鉴权 | 核对当前有效的原文、页码和条款位置 |
 | POST | `/debug/tool/{name}` | 开关 + 验签 + 活跃 | 绕过模型直连工具，**默认 404** |
 
 ### /chat 请求
@@ -83,8 +86,7 @@ $env:ENABLE_DEBUG_TOOLS = "1"             # 仅本地联调需要 /debug/tool，
 {
   "sessionId": "s1",
   "question": "逾期交货合同怎么约定的？",
-  "token": "<RuoYi 登录后拿到的 access_token>",
-  "history": []
+  "token": "<RuoYi 登录后拿到的 access_token>"
 }
 ```
 
@@ -203,3 +205,9 @@ mock 也遵守闸门：`confidence=weak/none` 时只回「制度与合同里没�
 - 检索目前只有 ngram 全文，没有向量；接口已抽象，换实现不影响 Agent
 - 闸门阈值 2 是 16 块小语料上的拟合值，语料扩到 50 篇后必须重跑评测重定阈；
   列举式表述（如「A、B、C 三级」）会被误标 weak，需同义词/embedding 解决
+
+### 会话与确认
+
+客户端以 `sessionId` 延续对话，服务端读取当前用户最近六组已完成的问答。未引用的条款使用 `candidate_list`，最终引用的有效条款使用 `citation_list`。条款停用、删除或出有效期后，搜索和原文接口使用相同的过滤规则。
+
+流式对话完成且成功登记审计后，`done` 事件携带草稿。确认前调用预览接口可重新核对汇率与本位币金额。成功确认在 ERP 同一事务中写入采购单及审计关联，可用会话号查看处理结果。已有部署先执行 `python deploy/init_db.py --upgrade`。

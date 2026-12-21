@@ -1,494 +1,266 @@
 <template>
-  <div class="workbench">
-    <!-- ---------------- 左栏：上下文选择器 ---------------- -->
-    <aside class="wb-left" :class="{ narrow: leftNarrow }">
-      <div class="wb-tabs">
-        <div v-for="t in TABS" :key="t.key" class="wb-tab" :class="{ active: tab === t.key }" @click="tab = t.key">
-          {{ t.label }}
-        </div>
-      </div>
+  <div class="erp-page app-container workbench">
+    <ErpPageHeader title="智能工作台" description="在同一会话中查询单据、核对条款并确认采购草稿。">
+      <template #actions>
+        <span class="connection" :class="{ 'is-online': connected }">
+          <span class="connection__dot"></span>{{ connectionLabel }}
+        </span>
+        <el-button :icon="Plus" :disabled="busy || confirming" @click="newSession">新会话</el-button>
+      </template>
+    </ErpPageHeader>
 
-      <!-- 待办 -->
-      <div v-if="tab === 'todo'" class="wb-panel">
-        <div class="wb-section-title">今日待办 <span class="muted">{{ todos.length }}</span></div>
-        <div v-for="t in todos" :key="t.key" class="wb-item" @click="pickAnchor(t.anchor, t.label)">
-          <span class="dot" :class="t.level"></span>
-          <div class="wb-item-main">
-            <div class="wb-item-title">{{ t.label }}</div>
-            <div class="wb-item-meta">{{ t.desc }}</div>
-          </div>
-          <span class="wb-count">{{ t.count }}</span>
-        </div>
-        <div v-if="!todos.length" class="wb-empty">暂无待办</div>
-      </div>
+    <div class="workbench-body">
+      <nav class="mobile-nav" aria-label="工作台区域">
+        <button v-for="panel in panels" :key="panel.value" type="button" :aria-pressed="mobilePanel === panel.value"
+          @click="mobilePanel = panel.value">{{ panel.label }}</button>
+      </nav>
 
-      <!-- 单据 -->
-      <div v-else-if="tab === 'order'" class="wb-panel">
-        <div class="wb-section-title">采购订单（最近）</div>
-        <div v-for="o in orders" :key="o.id" class="wb-item" @click="pickAnchor({ type: 'order', id: o.id, label: o.orderNo }, o.orderNo)">
-          <div class="wb-item-main">
-            <div class="wb-item-title">{{ o.orderNo }}</div>
-            <div class="wb-item-meta">{{ statusText(o.status) }} · {{ o.currency }} {{ o.totalAmount }}</div>
-          </div>
-        </div>
-        <div v-if="!orders.length" class="wb-empty">加载中…</div>
-      </div>
-
-      <!-- 供应商 -->
-      <div v-else class="wb-panel">
-        <div class="wb-section-title">供应商</div>
-        <div v-for="s in suppliers" :key="s.id" class="wb-item" @click="pickAnchor({ type: 'supplier', id: s.id, label: s.supplierName }, s.supplierName)">
-          <div class="wb-item-main">
-            <div class="wb-item-title">{{ s.supplierName }}</div>
-            <div class="wb-item-meta">等级 {{ s.level }} · 账期 {{ s.paymentDays }}天</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="wb-skills">
-        <div class="wb-section-title">快捷技能</div>
-        <div class="skill-grid">
-          <button v-for="s in SKILLS" :key="s.key" class="skill-btn" @click="runSkill(s)">{{ s.label }}</button>
-        </div>
-      </div>
-
-      <div class="wb-recent">
-        <div class="wb-section-title">最近对象</div>
-        <div v-for="r in recent" :key="r.key" class="wb-recent-item" @click="pickAnchor(r.anchor, r.label)">
-          · {{ r.label }}
-        </div>
-        <div v-if="!recent.length" class="wb-empty">点选左侧对象后会记录在这里</div>
-      </div>
-    </aside>
-
-    <!-- ---------------- 中栏：对话 ---------------- -->
-    <main class="wb-center">
-      <div class="wb-center-head">
-        <div v-if="anchor" class="anchor-chip">
-          上下文：{{ anchor.label }}
-          <span class="chip-x" @click="anchor = null">×</span>
-        </div>
-        <div v-else class="anchor-empty">未选择上下文，可直接提问</div>
-        <el-button text size="small" @click="newSession">新会话</el-button>
-      </div>
-
-      <div ref="streamRef" class="wb-messages">
-        <div v-if="!messages.length" class="wb-welcome">
-          <h3>业务员智能工作台</h3>
-          <p class="muted">从左边挑一个待办，或直接问一句话。</p>
-          <div class="examples">
-            <button v-for="q in EXAMPLES" :key="q" class="example" @click="ask(q)">{{ q }}</button>
-          </div>
-        </div>
-
-        <div v-for="(m, i) in messages" :key="i" class="msg" :class="m.role">
-          <div class="bubble">
-            <div class="bubble-text">{{ m.text }}</div>
-
-            <!-- 工具步骤条 -->
-            <div v-if="m.steps && m.steps.length" class="steps">
-              <span v-for="(s, si) in m.steps" :key="si" class="step" :class="s.status">
-                <span class="step-icon">{{ s.status === 'running' ? '●' : s.status === 'ok' ? '✓' : '✗' }}</span>
-                {{ s.label }}<span v-if="s.ms" class="muted"> {{ s.ms }}ms</span>
-              </span>
+      <div class="workbench-layout">
+        <aside class="wb-panel context-panel" :class="{ 'mobile-visible': mobilePanel === 'context' }" aria-label="业务上下文">
+          <div class="panel-header"><h2>业务上下文</h2></div>
+          <div class="panel-scroll context-scroll">
+            <el-segmented v-model="contextTab" :options="contextTabs" size="small" block />
+            <div v-if="contextTab === 'todo'" class="context-list">
+              <button v-for="todo in visibleTodos" :key="todo.path" type="button" class="context-row" @click="go(todo.path)">
+                <el-icon><component :is="todo.icon" /></el-icon>
+                <span>{{ todo.label }}</span>
+                <strong :class="{ attention: todo.count > 0 }">{{ todo.count }}</strong>
+              </button>
+              <p v-if="!visibleTodos.length" class="empty-text">当前账号没有待办入口。</p>
             </div>
-
-            <div v-if="m.error" class="msg-error">{{ m.error }}</div>
-            <div v-if="m.cancelled" class="msg-cancelled">已取消</div>
-            <div v-if="m.role === 'assistant' && m.runId && !m.cancelled" class="msg-actions">
-              <el-button size="small" text type="warning" @click="cancelGenerate(m)">取消生成</el-button>
+            <div v-else-if="contextTab === 'order'" class="context-list">
+              <button v-for="order in orders" :key="order.id" type="button" class="context-row is-record"
+                :aria-pressed="anchor?.kind === 'order' && anchor.label === order.orderNo"
+                @click="selectAnchor({ kind: 'order', label: order.orderNo, prompt: '采购订单 ' + order.orderNo })">
+                <el-icon><Tickets /></el-icon>
+                <span>{{ order.orderNo }}<small>{{ statusText(order.status) }} · {{ money(order.totalAmount, order.currency) }}</small></span>
+              </button>
+              <p v-if="!orders.length" class="empty-text">暂无可见采购订单。</p>
+            </div>
+            <div v-else class="context-list">
+              <button v-for="supplier in suppliers" :key="supplier.id" type="button" class="context-row is-record"
+                :aria-pressed="anchor?.kind === 'supplier' && anchor.label === supplier.supplierName"
+                @click="selectAnchor({ kind: 'supplier', label: supplier.supplierName, prompt: '供应商 ' + supplier.id })">
+                <el-icon><OfficeBuilding /></el-icon>
+                <span>{{ supplier.supplierName }}<small>{{ supplier.supplierCode }} · {{ supplier.currency || 'CNY' }}</small></span>
+              </button>
+              <p v-if="!suppliers.length" class="empty-text">暂无可见供应商。</p>
             </div>
           </div>
-        </div>
-      </div>
+        </aside>
 
-      <div class="wb-composer">
-        <div class="chips">
-          <button v-for="c in suggestionChips" :key="c" class="chip" @click="ask(c)">{{ c }}</button>
-        </div>
-        <div class="composer-row">
-          <el-input
-            v-model="input"
-            type="textarea"
-            :rows="2"
-            resize="none"
-            placeholder="问点什么，或从左边点一个对象…（Enter 发送，Shift+Enter 换行）"
-            @keydown.enter.exact.prevent="send"
-          />
-          <el-button type="primary" :loading="busy" class="send-btn" @click="send">发送</el-button>
-        </div>
-        <div class="muted tiny">
-          助理 {{ agentStatus }} · 引用与表格出现在右侧
-        </div>
-      </div>
-    </main>
-
-    <!-- ---------------- 右栏：产物 ---------------- -->
-    <aside class="wb-right">
-      <div class="wb-right-head">
-        <span>产物 {{ groups.length }} 组</span>
-        <el-button text size="small" :disabled="!groups.length" @click="groups = []">清空</el-button>
-      </div>
-
-      <div class="wb-artifacts">
-        <div v-if="!groups.length" class="wb-empty big">
-          表格、引用、草稿会显示在这里
-        </div>
-
-        <div v-for="g in groups" :key="g.id" class="group">
-          <div class="group-head" @click="toggleGroup(g)">
-            <span class="caret">{{ g.collapsed ? '▸' : '▾' }}</span>
-            <span class="group-title">{{ g.title }}</span>
-            <span class="group-type">{{ g.kind }}</span>
-            <span class="group-x" @click.stop="removeGroup(g)">×</span>
+        <section class="wb-panel conversation" :class="{ 'mobile-visible': mobilePanel === 'chat' }" aria-label="业务对话">
+          <div class="panel-header">
+            <h2>业务对话</h2>
+            <el-tag v-if="anchor" closable effect="plain" @close="anchor = null">{{ anchor.label }}</el-tag>
           </div>
-
-          <div v-show="!g.collapsed" class="group-body">
-            <!-- 表格 -->
-            <el-table v-if="g.block.type === 'table'" :data="g.block.rows" size="small" border max-height="260">
-              <el-table-column
-                v-for="c in g.block.columns"
-                :key="c"
-                :prop="c"
-                :label="columnLabel(c)"
-                show-overflow-tooltip
-              />
-            </el-table>
-
-            <!-- 引用列表 -->
-            <div v-else-if="g.block.type === 'citation_list'">
-              <div v-for="(it, ii) in g.block.items" :key="ii" class="citation">
-                <div class="citation-head">
-                  《{{ it.docTitle }}》{{ it.clauseNo }}
-                  <span class="muted">{{ it.page ? `第 ${it.page} 页` : '' }}</span>
-                </div>
-                <div class="citation-body">{{ it.snippet }}</div>
+          <div ref="streamRef" class="panel-scroll messages" role="log" aria-label="会话消息">
+            <div v-if="!messages.length" class="welcome">
+              <span class="welcome__icon"><el-icon><ChatDotRound /></el-icon></span>
+              <h3>先查一项业务，或核对一条规定</h3>
+              <div class="suggestions">
+                <button v-for="suggestion in suggestions" :key="suggestion.label" type="button" @click="ask(suggestion.question)">
+                  <el-icon><component :is="suggestion.icon" /></el-icon>
+                  <span><strong>{{ suggestion.label }}</strong><small>{{ suggestion.caption }}</small></span>
+                  <el-icon class="suggestion-arrow"><ArrowRight /></el-icon>
+                </button>
               </div>
             </div>
-
-            <!-- 单条引用 -->
-            <div v-else-if="g.block.type === 'citation'" class="citation">
-              <div class="citation-head">《{{ g.block.docTitle }}》{{ g.block.clauseNo }}</div>
-              <div class="citation-body">{{ g.block.text }}</div>
+            <article v-for="(message, index) in messages" v-else :key="index" class="message" :class="message.role">
+              <span class="message__role">{{ message.role === 'user' ? '你' : '助理' }}</span>
+              <p v-if="message.content" class="message__text" :class="{ 'message-error': message.status === 'failed' }">{{ message.content }}</p>
+              <p v-else-if="message.status === 'running'" class="message__text pending" aria-live="polite">正在处理</p>
+              <ul v-if="message.steps?.length" class="steps" aria-label="查询进度">
+                <li v-for="(step, i) in message.steps" :key="i">
+                  <span :class="`step-${step.status}`"></span>{{ toolLabel(step.name) }}
+                  <small>{{ step.status === 'ok' ? '已完成' : step.status === 'error' ? '失败' : step.status === 'cancelled' ? '已停止' : '处理中' }}</small>
+                </li>
+              </ul>
+              <el-button v-if="message.auditId" class="message-audit" size="small" link type="primary" @click="openAudit">
+                查看本轮审计
+              </el-button>
+            </article>
+          </div>
+          <form class="composer" @submit.prevent="send">
+            <el-input v-model="input" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" maxlength="4000"
+              placeholder="询问制度、采购单、库存，或描述要生成的采购草稿" aria-label="输入问题" @keydown="onInputKey" />
+            <div class="composer__bar">
+              <span>Enter 发送 · Shift + Enter 换行</span>
+              <el-button v-if="busy" :disabled="!activeRun || cancelling" plain @click="cancel">停止生成</el-button>
+              <el-button v-else native-type="submit" type="primary" :icon="Promotion" :disabled="!input.trim()">发送</el-button>
             </div>
+          </form>
+        </section>
 
-            <!-- 指标 -->
-            <div v-else-if="g.block.type === 'kpi'" class="kpi-grid">
-              <div v-for="(it, ki) in g.block.items" :key="ki" class="kpi-cell">
-                <div class="kpi-label">{{ it.label }}</div>
-                <div class="kpi-value">{{ it.value }}</div>
-              </div>
-            </div>
+        <aside class="wb-panel evidence-panel" :class="{ 'mobile-visible': mobilePanel === 'evidence' }" aria-label="会话产物与审计">
+          <div class="panel-header">
+            <h2>会话记录</h2>
+            <el-button v-if="recordTab === 'audit'" link :loading="auditLoading" :icon="Refresh" @click="loadAudit">刷新</el-button>
+          </div>
+          <div class="evidence-tabs">
+            <el-segmented v-model="recordTab" :options="recordTabs" block size="small" />
+          </div>
+          <div class="panel-scroll evidence-scroll">
+            <template v-if="recordTab === 'artifacts'">
+              <p v-if="!artifacts.length" class="empty-text">查询后可在这里打开条款、核对金额或确认采购草稿。</p>
+              <ArtifactCard v-for="artifact in artifacts" :key="artifact.id" :artifact="artifact" @toggle="artifact.open = !artifact.open"
+                @citation="showClause" @draft="openDraft(artifact)" @order="openOrder" />
+            </template>
+            <template v-else>
+              <p v-if="auditError" class="empty-text message-error">{{ auditError }}</p>
+              <p v-else-if="auditLoading && !auditRows.length" class="empty-text">正在加载审计记录。</p>
+              <p v-else-if="!auditRows.length" class="empty-text">此会话暂无审计记录。</p>
+              <article v-for="row in auditRows" :key="row.id" class="audit-row">
+                <div><strong>{{ auditLabel(row.event) }}</strong><time>{{ formatTime(row.create_time) }}</time></div>
+                <p>{{ row.question }}</p>
+                <small v-if="row.tool_name">{{ row.tool_name.split(',').map(toolLabel).join('、') }}</small>
+                <small v-if="row.hit_docs">条款块 {{ row.hit_docs }}</small>
+                <el-button v-if="row.order_no" size="small" link type="primary" @click="openOrder(row.order_no)">{{ row.order_no }}</el-button>
+              </article>
+            </template>
+          </div>
+        </aside>
+      </div>
+    </div>
 
-            <!-- 草稿 -->
-            <div v-else-if="g.block.type === 'draft'" class="draft">
-              <div class="draft-summary">
-                {{ g.block.summary?.supplierName }} · {{ g.block.summary?.currency }}
-                {{ g.block.summary?.totalAmount }}
-                <span v-if="g.block.summary?.exchangeRate"> · 汇率 {{ g.block.summary.exchangeRate }} · 本位币 ¥{{ g.block.summary.amountBase }}</span>
-              </div>
-              <el-table :data="g.block.items" size="small" border max-height="180">
-                <el-table-column prop="itemName" label="物料" show-overflow-tooltip />
-                <el-table-column prop="qty" label="数量" width="80" />
-                <el-table-column prop="price" label="单价" width="80" />
-              </el-table>
-              <div v-if="g.block.summary?.currency && g.block.summary.currency !== 'CNY' && !g.block.confirmed" class="draft-rate">
-                <span class="tiny">汇率（确认前可改）</span>
-                <el-input-number v-model="g.block.rateInput" :disabled="g.block.confirming" :min="0.0001" :precision="4" :step="0.01" size="small" controls-position="right" />
-                <span v-if="g.block.summary?.lastRate" class="muted tiny">上次使用 {{ g.block.summary.lastRate }}</span>
-              </div>
-              <div class="draft-actions">
-                <el-button size="small" type="primary" :loading="g.block.confirming" :disabled="g.block.confirmed" @click="confirmDraft(g)">
-                  {{ g.block.confirmed ? '已确认' : '确认生成采购单' }}
-                </el-button>
-                <span class="muted tiny">令牌有效期 {{ Math.round((g.block.expiresIn || 0) / 60) }} 分钟</span>
-              </div>
-            </div>
+    <el-dialog v-model="clauseOpen" title="条款原文" width="min(620px, calc(100vw - 28px))" append-to-body>
+      <div v-if="clause" class="clause">
+        <h3>{{ clause.doc_title }}</h3>
+        <p class="empty-text">{{ clause.doc_code }} · {{ clause.clause_path || clause.clause_no }}<span v-if="clause.page_no"> · 第 {{ clause.page_no }} 页</span></p>
+        <p class="clause__text">{{ clause.content }}</p>
+      </div>
+      <p v-else class="empty-text">{{ clauseError || '正在读取条款。' }}</p>
+    </el-dialog>
 
-            <!-- 文本兜底 -->
-            <div v-else class="plain">{{ g.block.text || g.block.title }}</div>
+    <el-dialog v-model="draftOpen" title="核对采购草稿" width="min(720px, calc(100vw - 28px))"
+      :close-on-click-modal="false" :close-on-press-escape="!confirming" :show-close="!confirming" append-to-body>
+      <template v-if="activeDraft">
+        <div class="approval-summary">
+          <span>供应商 <strong>{{ activeDraft.block.summary.supplierName }}</strong></span>
+          <span>下单日期 <strong>{{ activeDraft.block.summary.orderDate }}</strong></span>
+          <span v-if="activeDraft.block.summary.expectDate">期望到货 <strong>{{ activeDraft.block.summary.expectDate }}</strong></span>
+        </div>
+        <el-table :data="quote?.items || activeDraft.block.items" size="small" max-height="240" border>
+          <el-table-column prop="itemName" label="物料" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="qty" label="数量" width="80" align="right" />
+          <el-table-column prop="price" label="单价" width="95" align="right" />
+          <el-table-column prop="amount" label="原币金额" width="110" align="right" />
+        </el-table>
+        <div class="approval-total">
+          <label v-if="activeDraft.block.summary.currency !== 'CNY'" class="rate-field">
+            {{ activeDraft.block.summary.currency }} 兑人民币汇率
+            <el-input-number v-model="rateInput" aria-label="原币兑人民币汇率" :precision="6" :min="0.000001"
+              :max="999999999999.999999" :step="0.01" :disabled="confirming" controls-position="right" />
+          </label>
+          <div>
+            <span>原币合计</span><strong>{{ money(activeDraft.block.summary.totalAmount, activeDraft.block.summary.currency) }}</strong>
+          </div>
+          <div>
+            <span>人民币合计</span><strong>{{ quote ? money(quote.amountBase) : '—' }}</strong>
           </div>
         </div>
-      </div>
-    </aside>
+        <p v-if="previewLoading" class="empty-text">正在核对金额。</p>
+        <p v-else-if="draftError" class="empty-text message-error">{{ draftError }}</p>
+        <p v-else class="empty-text">确认后创建一张待审核的采购单。</p>
+      </template>
+      <template #footer>
+        <el-button :disabled="confirming" @click="draftOpen = false">返回</el-button>
+        <el-button type="primary" :loading="confirming" :disabled="!quote || previewLoading" @click="confirmDraft">确认建单</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
-<script setup name="Workbench" lang="ts">
-import { getToken } from '@/utils/auth';
+<script setup name="ErpWorkbench" lang="ts">
+import { ArrowRight, Box, ChatDotRound, Document, OfficeBuilding, Plus, Promotion, Refresh, Tickets, Warning } from '@element-plus/icons-vue';
+import { listPo } from '@/api/erp/po';
+import type { PoOrderVO } from '@/api/erp/po/types';
+import { listSupplier } from '@/api/erp/supplier';
+import type { SupplierVO } from '@/api/erp/supplier/types';
 import { getDashboard } from '@/api/erp/dashboard';
+import type { DashboardSummary } from '@/api/erp/dashboard';
+import { useUserStore } from '@/store/modules/user';
+import { checkPermi } from '@/utils/permission';
+import { getToken } from '@/utils/auth';
+import ArtifactCard from './ArtifactCard.vue';
+import { assistantRequest, chatEvents } from './api';
+import { money } from './types';
+import type { Artifact, AuditRow, ClauseRecord, Confirmation, DraftBlock, DraftPreview, ErpId, Message } from './types';
 
-const AGENT_BASE = '/erp-assistant';
+type Anchor = { kind: 'order' | 'supplier'; label: string; prompt: string };
+type DraftArtifact = Artifact & { block: DraftBlock };
 
-const TABS = [
-  { key: 'todo', label: '待办' },
-  { key: 'order', label: '单据' },
-  { key: 'supplier', label: '供应商' }
-];
-const SKILLS = [
-  { key: 'chase', label: '交期跟催', ask: '有哪些订单超期未入库？帮我排一下优先级' },
-  { key: 'price', label: '比价', ask: '帮我对比一下同一物料不同供应商的采购价' },
-  { key: 'replenish', label: '补货建议', ask: '哪些物料低于安全库存？建议补多少' },
-  { key: 'contract', label: '合同核对', ask: '逾期交货合同是怎么约定的？和制度有没有冲突' }
-];
-const EXAMPLES = [
-  '逾期交货合同怎么约定的？',
-  '有哪些已审核但还没到货的订单？',
-  '查询物料 ITM0001 的库存',
-  '供应商001 的档案和历史订单数'
-];
-
-const tab = ref('todo');
-const leftNarrow = ref(false);
+const router = useRouter();
+const userStore = useUserStore();
+const storageKey = `erp.workbench.session.${userStore.userId}`;
+const sessionId = ref(sessionStorage.getItem(storageKey) || crypto.randomUUID());
+const panels = [{ label: '对话', value: 'chat' }, { label: '业务上下文', value: 'context' }, { label: '会话记录', value: 'evidence' }] as const;
+const mobilePanel = ref<(typeof panels)[number]['value']>('chat');
+const contextTabs = [{ label: '待办', value: 'todo' }, { label: '采购单', value: 'order' }, { label: '供应商', value: 'supplier' }];
+const contextTab = ref('todo');
+const recordTabs = [{ label: '产物', value: 'artifacts' }, { label: '审计', value: 'audit' }];
+const recordTab = ref('artifacts');
 const input = ref('');
 const busy = ref(false);
-const messages = ref<any[]>([]);
-const groups = ref<any[]>([]);
-const anchor = ref<any>(null);
-const recent = ref<any[]>([]);
-const orders = ref<any[]>([]);
-const suppliers = ref<any[]>([]);
+const cancelling = ref(false);
+const activeRun = ref('');
+const connected = ref(false);
+const connectionLabel = ref('正在连接');
+const anchor = ref<Anchor>();
+const messages = ref<Message[]>([]);
+const artifacts = ref<Artifact[]>([]);
+const orders = ref<PoOrderVO[]>([]);
+const suppliers = ref<SupplierVO[]>([]);
+const dashboard = ref<Partial<DashboardSummary>>({});
 const streamRef = ref<HTMLElement>();
-const agentStatus = ref('未连接');
+const auditRows = ref<AuditRow[]>([]);
+const auditError = ref('');
+const auditLoading = ref(false);
+const clause = ref<ClauseRecord>();
+const clauseOpen = ref(false);
+const clauseError = ref('');
+const activeDraft = ref<DraftArtifact>();
+const draftOpen = ref(false);
+const quote = ref<DraftPreview>();
+const rateInput = ref<number>();
+const draftError = ref('');
+const confirming = ref(false);
+const previewLoading = ref(false);
+let artifactSeq = 0;
+let controller: AbortController | undefined;
 
-/** 待办计数来自 /erp/dashboard/summary，首次进入拉一次 */
-const dash = ref<any>({});
+const suggestions = [
+  { label: '核对合同条款', caption: '查看逾期交货的约定', question: '采购框架合同对逾期交货有什么约定？', icon: Document },
+  { label: '查看待入库采购单', caption: '按交期核对超期订单', question: '有哪些采购订单已超期未入库？', icon: Tickets },
+  { label: '查询物料库存', caption: '区分账面、锁定和可用', question: '物料 1000001 的账面、已锁定和可用库存各是多少？', icon: Box },
+  { label: '生成采购草稿', caption: '确认前可核对币种和金额', question: '请生成采购草稿：供应商 3000002，物料 1000003，数量 20，单价 3.50。', icon: Plus }
+];
+const visibleTodos = computed(() => [
+  { label: '超期未入库', count: dashboard.value.overdueReceiptLines ?? 0, path: '/erp/po', icon: Warning },
+  { label: '待审核采购单', count: dashboard.value.poStatus?.['0'] ?? 0, path: '/erp/po', icon: Tickets },
+  { label: '待过账入库单', count: dashboard.value.receiptDraft ?? 0, path: '/erp/receipt', icon: Box },
+  { label: '待审核销售单', count: dashboard.value.soStatus?.['0'] ?? 0, path: '/erp/so', icon: Tickets },
+  { label: '待过账出库单', count: dashboard.value.shipmentDraft ?? 0, path: '/erp/shipment', icon: Box },
+  { label: '库存预警', count: dashboard.value.stockAlertCount ?? 0, path: '/erp/stockAlert', icon: Warning }
+].filter((todo) => canOpen(todo.path)));
 
-const todos = computed(() => [
-  {
-    key: 'overdue',
-    label: '超期未入库',
-    desc: '存在未收满明细且已过交期',
-    count: dash.value.overdueReceiptLines ?? 0,
-    level: 'red',
-    anchor: null
-  },
-  {
-    key: 'po-draft',
-    label: '待审核采购单',
-    desc: '草稿状态，等你确认',
-    count: dash.value.poStatus?.['0'] ?? 0,
-    level: 'amber',
-    anchor: null
-  },
-  {
-    key: 'receipt-draft',
-    label: '待过账入库单',
-    desc: '已建单未入库，库存未增加',
-    count: dash.value.receiptDraft ?? 0,
-    level: 'amber',
-    anchor: null
-  },
-  {
-    key: 'so-draft',
-    label: '待审核销售单',
-    desc: '草稿状态，审核后占库存',
-    count: dash.value.soStatus?.['0'] ?? 0,
-    level: 'amber',
-    anchor: null
-  },
-  {
-    key: 'shipment-draft',
-    label: '待过账出库单',
-    desc: '已建单未出库，库存未扣减',
-    count: dash.value.shipmentDraft ?? 0,
-    level: 'amber',
-    anchor: null
-  },
-  {
-    key: 'stock',
-    label: '库存预警',
-    desc: '可用量低于安全库存',
-    count: dash.value.stockAlertCount ?? 0,
-    level: 'red',
-    anchor: null
-  }
-]);
-
-const suggestionChips = computed(() => {
-  if (!anchor.value) return ['今天有什么要处理的？', '逾期交货怎么约定的？'];
-  if (anchor.value.type === 'order') return ['这张单为什么没入库？', '生成催货函', '看它的明细'];
-  if (anchor.value.type === 'supplier') return ['这家供应商准时率如何？', '查它的历史订单'];
-  return [];
-});
-
-const statusText = (s: string) =>
-  ({ '0': '草稿', '1': '已审核', '2': '部分入库', '3': '全部入库', '4': '已关闭' } as any)[s] || s;
-
-// 产物块表格的列头：后端返回的是 camelCase 字段名，直接展示对用户不友好
-const COLUMN_LABELS: Record<string, string> = {
-  orderNo: '单号', supplierId: '供应商', statusLabel: '状态', status: '状态',
-  totalQty: '数量', totalAmount: '金额', expectDate: '期望到货', orderDate: '下单日期',
-  lineNo: '行号', itemId: '物料', itemCode: '物料编码', itemName: '物料名称',
-  qty: '数量', receivedQty: '已入库', price: '单价', amount: '金额',
-  warehouseId: '仓库', batchNo: '批次', lockedQty: '锁定数量', currency: '币种',
+const canOpen = (path: string) => router.getRoutes().some((route) => route.path === path);
+const go = (path: string) => { if (canOpen(path)) router.push(path); };
+const openOrder = (orderNo: string) => {
+  if (canOpen('/erp/po')) router.push({ path: '/erp/po', query: { orderNo } });
 };
-const columnLabel = (c: string) => COLUMN_LABELS[c] || c;
-
-// ---------------- SSE ----------------
-async function ask(text: string) {
-  if (!text.trim() || busy.value) return;
-  const question = anchor.value ? `[上下文:${anchor.value.label}] ${text}` : text;
-
-  messages.value.push({ role: 'user', text });
-  const reply = reactive<any>({ role: 'assistant', text: '', steps: [] as any[], runId: '', cancelled: false });
-  messages.value.push(reply);
-  input.value = '';
-  busy.value = true;
-  scrollToBottom();
-
-  try {
-    const resp = await fetch(`${AGENT_BASE}/chat/stream`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, token: getToken(), sessionId: sessionId.value })
-    });
-    if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
-
-    const reader = resp.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const frames = buffer.split('\n\n');
-      buffer = frames.pop() || '';
-      for (const frame of frames) {
-        const line = frame.split('\n').find((l) => l.startsWith('data:'));
-        if (!line) continue;
-        handleEvent(JSON.parse(line.slice(5).trim()), reply);
-      }
-    }
-    agentStatus.value = '已连接';
-  } catch (e: any) {
-    // M3-01：主动取消引起的连接结束不算「服务不可用」
-    if (!reply.cancelled) reply.error = `助理服务不可用：${e.message}（先启动 assistant/run.ps1）`;
-  } finally {
-    reply.runId = '';
-    busy.value = false;
-    scrollToBottom();
-  }
-}
-
-function handleEvent(ev: any, reply: any) {
-  if (ev.type === 'meta') {
-    reply.runId = ev.runId;
-  } else if (ev.type === 'step_start') {
-    reply.steps.push({ label: ev.tool, status: 'running' });
-  } else if (ev.type === 'step_end') {
-    const s = reply.steps.findLast((x: any) => x.label === ev.tool && x.status === 'running');
-    if (s) {
-      s.status = ev.status;
-      s.ms = ev.ms;
-    }
-  } else if (ev.type === 'block') {
-    addGroup(ev.block);
-  } else if (ev.type === 'cancelled') {
-    reply.cancelled = true;
-    reply.text = reply.text || ev.message || '已取消生成，未产生回复';
-    reply.runId = '';
-    reply.steps = reply.steps.map((s: any) => (s.status === 'running' ? { ...s, status: 'cancelled' } : s));
-  } else if (ev.type === 'done') {
-    reply.text = ev.reply || '(无回复)';
-    reply.runId = '';
-    if (!reply.steps.length) reply.steps = ev.trace?.tools?.map((t: any) => ({ label: t.name, status: t.status, ms: t.ms })) || [];
-  } else if (ev.type === 'error') {
-    reply.error = ev.message;
-    reply.runId = '';
-  }
-  scrollToBottom();
-}
-
-/** M3-01：调用服务端取消端点；不直接 abort fetch，避免任务在后台继续跑 */
-async function cancelGenerate(reply: any) {
-  if (!reply.runId || reply.cancelled) return;
-  const runId = reply.runId;
-  try {
-    const resp = await fetch(`${AGENT_BASE}/chat/cancel`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: getToken(), runId })
-    });
-    const body = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(body.detail || `HTTP ${resp.status}`);
-    if (body.status === 'finished') proxy?.$modal.msgWarning('这次生成已经结束了');
-  } catch (e: any) {
-    proxy?.$modal.msgError(e.message);
-  }
-}
-
-// ---------------- 产物组 ----------------
-let groupSeq = 0;
-function addGroup(block: any) {
-  const id = ++groupSeq;
-  // 外币草稿把草稿汇率作为可编辑初值（需求基线：录入时手填，带出上次值供参考）
-  if (block.type === 'draft' && block.summary?.exchangeRate !== undefined) {
-    block.rateInput = Number(block.summary.exchangeRate);
-  }
-  groups.value.push({
-    id,
-    title: block.title || block.type,
-    kind: block.type,
-    block,
-    collapsed: false
-  });
-  // 最多同时展开 3 组
-  const expanded = groups.value.filter((g) => !g.collapsed);
-  if (expanded.length > 3) expanded[0].collapsed = true;
-  // 超过 10 组，丢掉最早的
-  if (groups.value.length > 10) groups.value.shift();
-}
-
-const toggleGroup = (g: any) => (g.collapsed = !g.collapsed);
-const removeGroup = (g: any) => (groups.value = groups.value.filter((x) => x.id !== g.id));
-
-async function confirmDraft(g: any) {
-  if (g.block.confirming || g.block.confirmed) return;
-  g.block.confirming = true;
-  try {
-    const resp = await fetch(`${AGENT_BASE}/draft/confirm`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token: getToken(),
-        draftToken: g.block.confirmToken,
-        ...(g.block.rateInput !== undefined && !g.block.confirmed
-          ? { exchangeRate: Number(g.block.rateInput) }
-          : {})
-      })
-    });
-    const body = await resp.json();
-    if (!resp.ok) throw new Error(body.detail || '确认失败');
-    g.block.confirmed = true;
-    messages.value.push({ role: 'assistant', text: `采购订单已创建，单号 ID ${body.orderId}（草稿状态）` });
-  } catch (e: any) {
-    proxy?.$modal.msgError(e.message);
-  } finally {
-    g.block.confirming = false;
-  }
-}
-
-// ---------------- 左栏 ----------------
-const sessionId = ref(`w${Date.now()}`);
-
-function pickAnchor(a: any, label: string) {
-  if (!a) return;
-  anchor.value = { ...a, label };
-  const key = `${a.type}-${a.id}`;
-  recent.value = [{ key, label, anchor: a }, ...recent.value.filter((r) => r.key !== key)].slice(0, 8);
-}
-
-function runSkill(s: any) {
-  ask(s.ask);
-}
-
-function newSession() {
-  sessionId.value = `w${Date.now()}`;
-  messages.value = [];
-  groups.value = [];
-  anchor.value = null;
-}
+const statusText = (status: string) =>
+  ({ '0': '草稿', '1': '已审核', '2': '部分入库', '3': '全部入库', '4': '已关闭' })[status] ?? status;
+const formatTime = (value: string) => value?.replace('T', ' ').slice(0, 19);
+const auditLabel = (event: AuditRow['event']) => ({ chat: '对话完成', cancelled: '停止生成', confirmed: '人工确认' })[event];
+const toolNames: Record<string, string> = {
+  search_docs: '检索条款', get_doc_snippet: '读取原文', query_purchase_orders: '查询采购单',
+  query_order_detail: '核对单据明细', query_stock: '查询库存', get_supplier_profile: '查询供应商',
+  get_kpi: '汇总业务指标', create_po_draft: '生成采购草稿', confirm_purchase_order: '人工确认建单'
+};
+const toolLabel = (name: string) => toolNames[name] || name;
+const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请重试';
+const saveSession = () => sessionStorage.setItem(storageKey, sessionId.value);
 
 function scrollToBottom() {
   nextTick(() => {
@@ -496,143 +268,317 @@ function scrollToBottom() {
   });
 }
 
-const send = () => ask(input.value.trim());
+function selectAnchor(next: Anchor) {
+  anchor.value = next;
+  mobilePanel.value = 'chat';
+}
 
-// ---------------- 数据（暂用真实 ERP 接口，待办计数等 C-2 接口） ----------------
-async function loadSideData() {
+function newSession() {
+  sessionId.value = crypto.randomUUID();
+  saveSession();
+  messages.value = [];
+  artifacts.value = [];
+  auditRows.value = [];
+  auditError.value = '';
+  anchor.value = undefined;
+  recordTab.value = 'artifacts';
+  mobilePanel.value = 'chat';
+}
+
+async function ask(text: string) {
+  const value = text.trim();
+  if (!value || busy.value) return;
+  const question = anchor.value ? `对象为${anchor.value.prompt}。问题：${value}` : value;
+  const reply = reactive<Message>({ role: 'assistant', content: '', status: 'running', steps: [] });
+  messages.value.push({ role: 'user', content: value }, reply);
+  busy.value = true;
+  mobilePanel.value = 'chat';
+  input.value = '';
+  controller = new AbortController();
+  scrollToBottom();
   try {
-    const { listPo } = await import('@/api/erp/po');
-    const r: any = await listPo({ pageNum: 1, pageSize: 8 } as any);
-    orders.value = r.data?.rows || [];
-  } catch { /* ignore */ }
+    await chatEvents(question, sessionId.value, controller.signal, (event) => {
+      if (event.type === 'meta') {
+        activeRun.value = event.runId;
+        sessionId.value = event.sessionId;
+        saveSession();
+      } else if (event.type === 'step_start') {
+        reply.steps?.push({ name: event.tool, status: 'running' });
+      } else if (event.type === 'step_end') {
+        const step = reply.steps?.findLast((item) => item.name === event.tool && item.status === 'running');
+        if (step) { step.status = event.status; step.ms = event.ms; }
+      } else if (event.type === 'done') {
+        reply.content = event.reply;
+        reply.status = undefined;
+        reply.auditId = event.auditId;
+        const completed = event.blocks.map((block) => ({ id: ++artifactSeq, block, open: block.type !== 'candidate_list' }));
+        if (completed.length) artifacts.value = [...completed, ...artifacts.value].slice(0, 20);
+        connected.value = true;
+        connectionLabel.value = event.trace.mock ? '模拟演示' : '模型在线';
+        if (recordTab.value === 'audit') void loadAudit();
+      } else if (event.type === 'error' || event.type === 'cancelled') {
+        reply.content = event.message;
+        reply.status = event.type === 'error' ? 'failed' : 'cancelled';
+        reply.steps?.forEach((step) => { if (step.status === 'running') step.status = 'cancelled'; });
+      }
+      scrollToBottom();
+    });
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      reply.content = messageOf(error);
+      reply.status = 'failed';
+    }
+  } finally {
+    if (reply.status === 'failed' && !input.value) input.value = value;
+    activeRun.value = '';
+    busy.value = false;
+    cancelling.value = false;
+    scrollToBottom();
+  }
+}
+
+const send = () => ask(input.value);
+function onInputKey(event: KeyboardEvent) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    void send();
+  }
+}
+
+async function cancel() {
+  if (!activeRun.value || cancelling.value) return;
+  cancelling.value = true;
   try {
-    const { listSupplier } = await import('@/api/erp/supplier');
-    const r: any = await listSupplier({ pageNum: 1, pageSize: 20 } as any);
-    suppliers.value = r.data?.rows || [];
-  } catch { /* ignore */ }
+    const res = await assistantRequest<{ status: string }>('/chat/cancel', { token: getToken(), runId: activeRun.value });
+    if (res.status === 'finished') cancelling.value = false;
+  } catch (error) {
+    ElMessage.warning(messageOf(error));
+    cancelling.value = false;
+  }
+}
+
+async function showClause(id: ErpId) {
+  clauseOpen.value = true;
+  clause.value = undefined;
+  clauseError.value = '';
+  try { clause.value = await assistantRequest<ClauseRecord>(`/citations/${encodeURIComponent(id)}`); }
+  catch (error) { clauseError.value = messageOf(error); }
+}
+
+async function loadAudit() {
+  if (auditLoading.value) return;
+  const forSession = sessionId.value;
+  auditLoading.value = true;
+  auditError.value = '';
+  try {
+    const result = await assistantRequest<{ rows: AuditRow[] }>(`/audit/${encodeURIComponent(forSession)}`);
+    if (sessionId.value === forSession) auditRows.value = result.rows;
+  } catch (error) {
+    if (sessionId.value === forSession) auditError.value = messageOf(error);
+  } finally {
+    auditLoading.value = false;
+  }
+}
+
+function openAudit() {
+  mobilePanel.value = 'evidence';
+  recordTab.value = 'audit';
+  void loadAudit();
+}
+watch(recordTab, (tab) => { if (tab === 'audit') void loadAudit(); });
+
+function openDraft(artifact: Artifact) {
+  if (artifact.block.type !== 'draft') return;
+  activeDraft.value = artifact as DraftArtifact;
+  rateInput.value = Number(artifact.block.summary.exchangeRate);
+  draftOpen.value = true;
+}
+
+watch([draftOpen, activeDraft, rateInput], ([open, draft, rate], _, clean) => {
+  quote.value = undefined;
+  draftError.value = '';
+  if (!open || !draft) return;
+  if (!rate || !Number.isFinite(rate)) {
+    draftError.value = '请填写有效汇率。';
+    return;
+  }
+  previewLoading.value = true;
+  const request = new AbortController();
+  const timer = window.setTimeout(async () => {
+    try {
+      const result = await assistantRequest<DraftPreview>('/draft/preview', {
+        token: getToken(), draftToken: draft.block.confirmToken, exchangeRate: rate
+      }, request.signal);
+      if (!request.signal.aborted) quote.value = result;
+    } catch (error) {
+      if (!request.signal.aborted) draftError.value = messageOf(error);
+    } finally {
+      if (!request.signal.aborted) previewLoading.value = false;
+    }
+  }, 180);
+  clean(() => {
+    window.clearTimeout(timer);
+    request.abort();
+    previewLoading.value = false;
+  });
+});
+
+async function confirmDraft() {
+  if (!activeDraft.value || !quote.value || confirming.value || previewLoading.value) return;
+  const draft = activeDraft.value;
+  confirming.value = true;
+  draftError.value = '';
+  try {
+    draft.confirmation = await assistantRequest<Confirmation>('/draft/confirm', {
+      token: getToken(), draftToken: draft.block.confirmToken, exchangeRate: quote.value.exchangeRate
+    });
+    draftOpen.value = false;
+    ElMessage.success(`已创建采购单 ${draft.confirmation.orderNo}`);
+    await loadContext();
+    if (recordTab.value === 'audit') await loadAudit();
+  } catch (error) {
+    draftError.value = messageOf(error);
+  } finally {
+    confirming.value = false;
+  }
+}
+
+async function loadContext() {
+  await Promise.allSettled([
+    getDashboard().then((response) => { dashboard.value = response.data; }),
+    checkPermi(['erp:po:list']) && listPo({ pageNum: 1, pageSize: 8 }).then((response) => { orders.value = response.data.rows; }),
+    checkPermi(['erp:supplier:list']) && listSupplier({ pageNum: 1, pageSize: 8 }).then((response) => { suppliers.value = response.data.rows; })
+  ]);
 }
 
 onMounted(async () => {
-  await loadSideData();
-  try {
-    const d: any = await getDashboard();
-    dash.value = d.data || {};
-  } catch {
-    /* 看板数据取不到不影响对话 */
+  saveSession();
+  void loadContext();
+  const current = sessionId.value;
+  const results = await Promise.allSettled([
+    assistantRequest<{ llm: string; db: string }>('/health'),
+    assistantRequest<{ messages: Message[] }>(`/sessions/${encodeURIComponent(current)}`)
+  ]);
+  const health = results[0];
+  connected.value = health.status === 'fulfilled' && health.value.db.startsWith('ok');
+  if (health.status === 'fulfilled' && connected.value) {
+    connectionLabel.value = health.value.llm.startsWith('mock') ? '模拟演示' : '模型在线';
+  } else {
+    connectionLabel.value = '助理未就绪';
   }
-  try {
-    const resp = await fetch(`${AGENT_BASE}/health`);
-    agentStatus.value = resp.ok ? '已连接' : '异常';
-  } catch {
-    agentStatus.value = '未启动';
+  const history = results[1];
+  if (history.status === 'fulfilled' && current === sessionId.value && !messages.value.length) {
+    messages.value = history.value.messages;
+    scrollToBottom();
   }
 });
 
-const { proxy } = getCurrentInstance() as any;
+onBeforeUnmount(() => controller?.abort());
 </script>
 
 <style scoped>
-.workbench {
-  display: grid;
-  grid-template-columns: 272px minmax(480px, 1fr) 360px;
-  gap: 0;
-  margin: -12px;
-  padding: 0;
-  box-sizing: border-box;
-  background: var(--app-surface-bg, #fff);
-  border-top: 1px solid var(--el-border-color-lighter);
+.workbench { --wb-border: var(--app-surface-border); --wb-soft: var(--app-elevated-soft-bg); --wb-muted: var(--app-text-muted); }
+.connection { display: inline-flex; align-items: center; gap: 7px; color: var(--wb-muted); padding: 0 6px; font-size: 13px; }
+.connection__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--el-color-info); }
+.connection.is-online .connection__dot { background: var(--el-color-success); }
+.workbench-body { container-type: inline-size; min-width: 0; }
+.workbench-layout { display: grid; grid-template-columns: minmax(196px, 230px) minmax(325px, 1fr) minmax(240px, 310px); gap: 12px; }
+.wb-panel {
+  min-width: 0; height: clamp(535px, calc(100dvh - 215px), 880px); display: flex; flex-direction: column;
+  border: 1px solid var(--wb-border); border-radius: var(--app-radius-lg); background: var(--app-surface-bg);
+  box-shadow: var(--app-shadow-sm);
 }
-.wb-left, .wb-center, .wb-right {
-  background: var(--app-surface-bg, #fff);
-  border: none;
-  border-right: 1px solid var(--el-border-color-lighter);
-  border-radius: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+.panel-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 54px;
+  padding: 10px 14px; border-bottom: 1px solid var(--wb-border);
 }
-.wb-right {
-  border-right: none;
+.panel-header h2 { font-size: 14px; font-weight: 700; margin: 0; color: var(--app-text-title); }
+.panel-header .el-tag { max-width: 68%; overflow: hidden; }
+.panel-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.context-scroll, .evidence-scroll { padding: 12px; }
+.context-list, .evidence-scroll { display: flex; flex-direction: column; gap: 7px; }
+.context-list { margin-top: 10px; }
+.context-row {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; width: 100%; padding: 8px; text-align: left;
+  border: 1px solid transparent; border-radius: 8px; background: var(--wb-soft); color: var(--el-text-color-primary); cursor: pointer;
 }
-.wb-tabs { display: flex; border-bottom: 1px solid var(--el-border-color-lighter); }
-.wb-tab { flex: 1; text-align: center; padding: 8px 0; cursor: pointer; font-size: 13px; color: #666; }
-.wb-tab.active { color: var(--el-color-primary); font-weight: 600; box-shadow: inset 0 -2px 0 var(--el-color-primary); }
-.wb-panel { flex: 1; overflow: auto; padding: 8px; }
-.wb-section-title { font-size: 12px; color: #909399; margin: 8px 4px 6px; }
-.wb-item { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 4px; cursor: pointer; }
-.wb-item:hover { background: var(--el-fill-color-light); }
-.wb-item-main { flex: 1; min-width: 0; }
-.wb-item-title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wb-item-meta { font-size: 11px; color: #909399; }
-.wb-count { font-size: 12px; color: #606266; }
-.dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
-.dot.red { background: #f56c6c; }
-.dot.amber { background: #e6a23c; }
-.wb-empty { color: #c0c4cc; font-size: 12px; padding: 8px; }
-.wb-empty.big { padding: 40px 16px; text-align: center; }
-.wb-skills, .wb-recent { border-top: 1px solid var(--el-border-color-lighter); padding: 6px 8px; }
-.skill-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.skill-btn { font-size: 12px; padding: 6px 0; border: 1px solid var(--el-border-color); border-radius: 4px; background: #fff; cursor: pointer; }
-.skill-btn:hover { border-color: var(--el-color-primary); color: var(--el-color-primary); }
-.wb-recent-item { font-size: 12px; color: #606266; padding: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wb-recent-item:hover { color: var(--el-color-primary); }
-
-.wb-center-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--el-border-color-lighter); }
-.anchor-chip { background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-size: 12px; padding: 2px 8px; border-radius: 10px; }
-.chip-x { margin-left: 6px; cursor: pointer; }
-.anchor-empty { font-size: 12px; color: #c0c4cc; flex: 1; }
-.wb-messages { flex: 1; overflow: auto; padding: 12px; }
-.wb-welcome h3 { margin: 8px 0; font-size: 15px; }
-.examples { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-.example { text-align: left; font-size: 12px; padding: 6px 10px; border: 1px dashed var(--el-border-color); border-radius: 4px; background: #fff; cursor: pointer; color: #606266; }
-.example:hover { border-color: var(--el-color-primary); color: var(--el-color-primary); }
-.msg { display: flex; margin-bottom: 10px; }
-.msg.user { justify-content: flex-end; }
-.bubble { max-width: 88%; padding: 8px 12px; border-radius: 8px; background: var(--el-fill-color-light); font-size: 13px; line-height: 1.6; }
-.msg.user .bubble { background: var(--el-color-primary-light-9); }
-.bubble-text { white-space: pre-wrap; }
-.steps { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #606266; }
-.step.running { color: var(--el-color-primary); }
-.step.error { color: #f56c6c; }
-.msg-error { color: #f56c6c; font-size: 12px; margin-top: 6px; }
-.msg-cancelled { color: #e6a23c; font-size: 12px; }
-.msg-actions { margin-top: 4px; }
-.wb-composer { border-top: 1px solid var(--el-border-color-lighter); padding: 8px 12px 10px; }
-.chips { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
-.chip { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--el-border-color); background: #fff; cursor: pointer; color: #606266; }
-.chip:hover { color: var(--el-color-primary); border-color: var(--el-color-primary); }
-.composer-row { display: flex; gap: 8px; align-items: flex-end; }
-.send-btn { height: 54px; }
-.tiny { font-size: 11px; margin-top: 4px; }
-.muted { color: #909399; }
-
-.wb-right-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--el-border-color-lighter); font-size: 12px; color: #606266; }
-.wb-artifacts { flex: 1; overflow: auto; padding: 8px; }
-.group { border: 1px solid var(--el-border-color-lighter); border-radius: 4px; margin-bottom: 8px; }
-.group-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--el-fill-color-lighter); font-size: 12px; cursor: pointer; }
-.group-title { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.group-type { color: #c0c4cc; font-size: 11px; }
-.group-x { color: #c0c4cc; padding: 0 2px; }
-.group-x:hover { color: #f56c6c; }
-.group-body { padding: 8px; font-size: 12px; }
-.citation { border-left: 3px solid var(--el-color-primary-light-5); padding-left: 8px; margin-bottom: 8px; }
-.citation-head { font-size: 12px; color: var(--el-color-primary); margin-bottom: 2px; }
-.citation-body { font-size: 12px; color: #606266; line-height: 1.6; }
-.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.kpi-cell { background: var(--el-fill-color-lighter); border-radius: 4px; padding: 6px 8px; }
-.kpi-label { font-size: 11px; color: #909399; }
-.kpi-value { font-size: 14px; font-weight: 600; }
-.draft-summary { font-size: 12px; margin-bottom: 6px; color: #606266; }
-.draft-rate { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.draft-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
-.plain { color: #606266; line-height: 1.6; }
-</style>
-<style>
-/* 工作台铺满内容区：吃掉 .app-main 的 12px 内边距，高度按布局顶部留白自适应 */
-.app-main .workbench {
-  height: calc(100vh - 64px);
+.context-row:hover, .context-row[aria-pressed='true'] { border-color: var(--el-color-primary-light-5); background: var(--el-color-primary-light-9); }
+.context-row > .el-icon { color: var(--el-color-primary); }
+.context-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.context-row strong { color: var(--wb-muted); font-variant-numeric: tabular-nums; }
+.context-row strong.attention { color: var(--el-color-warning-dark-2); }
+.context-row small { display: block; color: var(--wb-muted); font-size: 11px; margin-top: 2px; }
+.messages { padding: 16px clamp(14px, 2vw, 26px); }
+.welcome { max-width: 510px; margin: 14px auto; }
+.welcome__icon {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px;
+  background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-size: 24px;
 }
-.app-main.with-fixed-header.with-tags-view .workbench {
-  height: calc(100vh - 99px);
+.welcome h3 { margin: 13px 0 16px; font-size: 17px; color: var(--app-text-title); }
+.suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.suggestions button {
+  display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 10px; min-height: 66px;
+  border: 1px solid var(--wb-border); border-radius: 10px; background: var(--wb-soft); text-align: left; cursor: pointer;
+  color: var(--app-text-title);
+}
+.suggestions button:hover { border-color: var(--el-color-primary-light-5); }
+.suggestions button > span { flex: 1; min-width: 0; }
+.suggestions strong { display: block; font-size: 13px; }
+.suggestions small { display: block; color: var(--wb-muted); font-size: 11px; margin-top: 3px; line-height: 1.45; }
+.suggestions .el-icon { color: var(--el-color-primary); }
+.suggestion-arrow { display: none; }
+.message { display: grid; gap: 5px; justify-items: start; margin-bottom: 16px; }
+.message.user { justify-items: end; }
+.message__role { color: var(--wb-muted); font-size: 12px; padding: 0 2px; }
+.message__text {
+  margin: 0; max-width: 100%; padding: 10px 13px; border-radius: 10px; background: var(--wb-soft);
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65;
+}
+.user .message__text { background: var(--el-color-primary-light-9); }
+.message-audit { margin-left: 4px; }
+.pending { color: var(--wb-muted); }
+.message-error { color: var(--el-color-danger); }
+.steps { margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; list-style: none; }
+.steps li { border: 1px solid var(--wb-border); border-radius: 6px; padding: 4px 6px; font-size: 11px; }
+.steps li span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--el-color-info); }
+.steps li .step-ok { background: var(--el-color-success); }
+.steps li .step-error { background: var(--el-color-danger); }
+.steps li small { color: var(--wb-muted); margin-left: 3px; }
+.composer { padding: 10px 13px; border-top: 1px solid var(--wb-border); }
+.composer__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.composer__bar > span { color: var(--wb-muted); font-size: 11px; }
+.evidence-tabs { padding: 10px 12px 0; }
+.empty-text { color: var(--el-text-color-secondary); margin: 6px 0; line-height: 1.6; font-size: 13px; }
+.empty-text.message-error { color: var(--el-color-danger); }
+.audit-row { border: 1px solid var(--wb-border); padding: 8px; border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; }
+.audit-row > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; justify-content: space-between; }
+.audit-row time, .audit-row small { color: var(--wb-muted); font-size: 11px; }
+.audit-row p { margin: 6px 0; line-height: 1.45; }
+.audit-row small { display: block; }
+.clause h3 { margin: 0; }
+.clause__text { line-height: 1.75; white-space: pre-wrap; }
+.approval-summary, .approval-total { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 12px; }
+.approval-summary span, .approval-total span { color: var(--el-text-color-secondary); }
+.approval-total { margin: 12px 0 4px; justify-content: space-between; }
+.approval-total > div, .rate-field { display: grid; gap: 4px; }
+.approval-total strong { font-size: 19px; color: var(--app-text-title); }
+.mobile-nav { display: none; }
+@container (max-width: 1050px) {
+  .workbench-layout { grid-template-columns: 194px minmax(0, 1fr); }
+  .evidence-panel { grid-column: 1 / -1; height: auto; min-height: 170px; max-height: 420px; }
+}
+@container (max-width: 680px) {
+  .mobile-nav { display: flex; gap: 6px; margin-bottom: 8px; }
+  .mobile-nav button {
+    flex: 1; cursor: pointer; padding: 8px 4px; background: var(--wb-soft); border: 1px solid var(--wb-border);
+    border-radius: 7px; color: var(--el-text-color-primary);
+  }
+  .mobile-nav button[aria-pressed='true'] { color: var(--el-color-primary); border-color: var(--el-color-primary-light-5); }
+  .workbench-layout { display: block; }
+  .wb-panel { display: none; height: clamp(470px, 68dvh, 670px); }
+  .wb-panel.mobile-visible { display: flex; }
+  .suggestions { grid-template-columns: 1fr; }
+  .suggestions button { min-height: 48px; }
+  .suggestion-arrow { display: inline-flex; }
 }
 </style>

@@ -1,5 +1,6 @@
 <template>
-  <div class="app-container">
+  <div class="erp-page app-container">
+    <ErpPageHeader title="库存预警" description="按安全库存查看缺口与补货优先级" />
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
         <el-button plain icon="Refresh" :loading="loading" @click="load">刷新</el-button>

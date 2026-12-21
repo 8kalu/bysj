@@ -18,7 +18,6 @@ import pathlib
 import subprocess
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
@@ -287,10 +286,10 @@ def ac_security(admin: str, test: str) -> None:
     paths = [
         ("POST", "/chat", {"question": "测试", "token": bad}),
         ("POST", "/draft/confirm", {"token": bad, "draftToken": "not-exist"}),
-        ("GET", f"/audit/ac-guard?token={urllib.parse.quote(bad)}", None),
+        ("GET", "/audit/ac-guard", None),
     ]
     for method, path, body in paths:
-        s, _, _ = call(AGENT, method, path, body)
+        s, _, _ = call(AGENT, method, path, body, {"Authorization": f"Bearer {bad}"})
         check(f"AC-9 伪造签名 token 被拒 {method} {path.split('?')[0]}", s == 401, f"status={s}")
     s, _, _ = call(AGENT, "POST", "/debug/tool/search_docs",
                    {"token": bad, "args": {"query": "采购"}})
@@ -322,9 +321,8 @@ def ac_security(admin: str, test: str) -> None:
     s, _, _ = call(AGENT, "POST", "/chat",
                    {"question": "采购制度怎么规定", "token": admin, "sessionId": session})
     check("AC-12 审计写入成功", s == 200, f"status={s}")
-    q = urllib.parse.quote
-    s_b, _, r_b = call(AGENT, "GET", f"/audit/{session}?token={q(test)}")
-    s_a, _, r_a = call(AGENT, "GET", f"/audit/{session}?token={q(admin)}")
+    s_b, _, r_b = call(AGENT, "GET", f"/audit/{session}", headers={"Authorization": f"Bearer {test}"})
+    s_a, _, r_a = call(AGENT, "GET", f"/audit/{session}", headers={"Authorization": f"Bearer {admin}"})
     check("AC-12 他人查审计返回 0 行、本人可见", s_b == 200 and not r_b.get("rows")
           and s_a == 200 and bool(r_a.get("rows")),
           f"test rows={len(r_b.get('rows') or [])} admin rows={len(r_a.get('rows') or [])}")
@@ -333,7 +331,7 @@ def ac_security(admin: str, test: str) -> None:
     session_t = f"ac-guard-test-{int(datetime.now().timestamp())}"
     s, _, _ = call(AGENT, "POST", "/chat",
                    {"question": "采购制度怎么规定", "token": test, "sessionId": session_t})
-    s_a2, _, r_a2 = call(AGENT, "GET", f"/audit/{session_t}?token={q(admin)}")
+    s_a2, _, r_a2 = call(AGENT, "GET", f"/audit/{session_t}", headers={"Authorization": f"Bearer {admin}"})
     check("AC-12 admin 可查他人会话（排查例外）", s == 200 and s_a2 == 200 and bool(r_a2.get("rows")),
           f"test chat={s} admin rows={len(r_a2.get('rows') or [])}")
 

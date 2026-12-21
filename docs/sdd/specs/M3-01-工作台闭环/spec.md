@@ -110,7 +110,7 @@ SDD Spec 模板
 - **AC-8** 取消写一条 `intent=cancelled` 审计，且 `ACTIVE_RUNS` 被清理（重复取消返回 `finished`）｜验证：`scripts/assistant_workbench_test.py#cancel_audit_and_idempotent`
 - **AC-9** 伪造 token 调 `/chat/cancel` 返回 401；用他人 token 取消本人 run 返回 403｜验证：`scripts/assistant_workbench_test.py#cancel_auth`
 - **AC-10** 不取消的正常流仍收到 `done` 并写审计，既有 `assistant_sse_test.py` 全绿｜验证：`scripts/assistant_workbench_test.py#normal_stream_unchanged` + `scripts/assistant_sse_test.py`
-- **AC-11** 前端构建产物含「取消生成」与 `cancelled` 事件处理，且真实 `dist/` 已更新（备份存在）｜验证：`scripts/assistant_workbench_test.py#dist_updated`
+- **AC-11** 前端构建产物含「停止生成」与 `cancelled` 事件处理，且真实 `dist/` 已更新（备份存在）｜验证：`scripts/assistant_workbench_test.py#dist_updated`
 - **AC-12** `/erp/dashboard/summary` 返回字段覆盖前端 computed 三项（超期未入库 / 待审核采购单 / 待过账入库单），且**不存在** `/erp/workbench/todos` 新端点｜验证：`scripts/assistant_workbench_test.py#todos_no_duplicate`
 - **AC-13** 既有 3 个助理脚本 + `assistant_guard_test.py` 全绿，13 组 ERP 回归零 FAIL｜验证：`scripts/assistant_workbench_test.py --with-regression`
 - **AC-14** `sdd_check.py --all` 全 PASS、`py_compile` OK、文档断链 0｜验证：最终自检命令

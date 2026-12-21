@@ -373,8 +373,8 @@ def ac_normal_stream(admin: str) -> None:
 def ac_dist_and_todos(admin: str) -> None:
     dist = ROOT / "vendor" / "plus-ui" / "dist"
     assets = list((dist / "assets").glob("*.js")) if (dist / "assets").exists() else []
-    hit = any("取消生成" in p.read_text(encoding="utf-8", errors="ignore") for p in assets)
-    check("AC-11 dist 产物含「取消生成」", hit, f"{len(assets)} 个 js")
+    hit = any("停止生成" in p.read_text(encoding="utf-8", errors="ignore") for p in assets)
+    check("AC-11 dist 产物含「停止生成」", hit, f"{len(assets)} 个 js")
     check("AC-11 dist 备份存在", (ROOT / "vendor" / "plus-ui" / "dist-backup-20261111").exists())
 
     s, _, b = erp("GET", "/erp/dashboard/summary", token=admin)

@@ -96,18 +96,15 @@ def main() -> int:
     if kinds2[-1] != "done":
         failures.append("场景2 未正常结束（最后事件不是 done）")
 
-    warn = [b for b in blocks2 if b.get("title") == "低置信度检索"]
+    candidates = [b for b in blocks2 if b.get("type") == "candidate_list"]
     cites2 = [b for b in blocks2 if b.get("type") == "citation_list"]
-    print(f"低置信提示块 {len(warn)} 个；引用块 confidence="
-          f"{cites2[0].get('confidence') if cites2 else '无引用块'}")
-    if not warn:
-        failures.append("场景2 缺少「低置信度检索」提示块")
-    elif blocks2.index(warn[0]) != 0:
-        failures.append("场景2 低置信度提示块应排在第一位")
-    if not cites2:
-        failures.append("场景2 没有 citation_list 块（字面撞词仍应呈现给用户并标注）")
-    elif cites2[0].get("confidence") != "weak":
-        failures.append(f"场景2 引用块 confidence 应为 weak，实际 {cites2[0].get('confidence')}")
+    print(f"候选块 {len(candidates)} 个，引用块 {len(cites2)} 个")
+    if cites2:
+        failures.append("场景2 的弱匹配不能出现在引用块")
+    if not candidates or any(block.get("confidence") != "weak" for block in candidates):
+        failures.append("场景2 的字面命中应作为弱匹配候选展示")
+    if events2[-1].get("type") == "done" and "未找到直接依据" not in events2[-1]["reply"]:
+        failures.append("场景2 应说明证据不足")
 
     print()
     if failures:

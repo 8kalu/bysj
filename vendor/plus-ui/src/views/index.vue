@@ -1,14 +1,11 @@
 <template>
-  <div class="app-container dashboard">
-    <div class="dash-head">
-      <div>
-        <h2 class="dash-title">工作概览</h2>
-        <p class="dash-sub">{{ today }} · 数据实时统计</p>
-      </div>
-      <div class="dash-actions">
+  <div class="app-container dashboard erp-page">
+    <ErpPageHeader title="工作概览" :description="today">
+      <template #actions>
         <el-button plain icon="Refresh" :loading="loading" @click="load">刷新</el-button>
-      </div>
-    </div>
+        <el-button v-if="canOpen('/erp/workbench')" type="primary" @click="go('/erp/workbench')">智能工作台</el-button>
+      </template>
+    </ErpPageHeader>
 
     <el-row :gutter="14" class="kpi-row">
       <el-col v-for="k in kpis" :key="k.label" :xs="12" :sm="12" :md="6">
@@ -40,7 +37,7 @@
           <template #header>
             <div class="panel-head">
               <span class="panel-title">最近采购单</span>
-              <el-button link type="primary" size="small" @click="go('/erp/po')">全部</el-button>
+              <el-button link type="primary" size="small" v-if="canOpen('/erp/po')" @click="go('/erp/po')">全部</el-button>
             </div>
           </template>
           <el-table :data="data.recentPo || []" size="small" :show-header="false">
@@ -66,7 +63,7 @@
           <template #header>
             <div class="panel-head">
               <span class="panel-title">最近销售单</span>
-              <el-button link type="primary" size="small" @click="go('/erp/so')">全部</el-button>
+              <el-button link type="primary" size="small" v-if="canOpen('/erp/so')" @click="go('/erp/so')">全部</el-button>
             </div>
           </template>
           <el-table :data="data.recentSo || []" size="small" :show-header="false">
@@ -91,7 +88,7 @@
     <el-card shadow="never" class="panel quick">
       <template #header><span class="panel-title">快捷入口</span></template>
       <div class="quick-grid">
-        <div v-for="q in QUICK" :key="q.path" class="quick-item" @click="go(q.path)">
+        <div v-for="q in QUICK.filter((entry) => canOpen(entry.path))" :key="q.path" class="quick-item" @click="go(q.path)">
           <span>{{ q.label }}</span>
         </div>
       </div>
@@ -101,6 +98,7 @@
 
 <script setup name="Index" lang="ts">
 import { getDashboard } from '@/api/erp/dashboard';
+const canOpen = (path: string) => router.getRoutes().some((route) => route.path === path);
 
 const router = useRouter();
 const loading = ref(false);
@@ -155,7 +153,9 @@ async function load() {
   }
 }
 
-const go = (path: string) => router.push(path);
+const go = (path: string) => {
+  if (canOpen(path)) router.push(path);
+};
 
 onMounted(load);
 </script>

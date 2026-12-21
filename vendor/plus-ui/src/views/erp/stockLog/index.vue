@@ -1,5 +1,6 @@
 <template>
-  <div class="app-container">
+  <div class="erp-page app-container">
+    <ErpPageHeader title="库存流水" description="核对入库、出库、调拨和红冲的库存变动" />
     <el-form :model="queryParams" :inline="true" v-show="showSearch" label-width="72px">
       <el-form-item label="物料">
         <el-select

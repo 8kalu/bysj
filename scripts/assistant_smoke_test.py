@@ -24,9 +24,10 @@ def post_json(url: str, payload: dict, headers: dict | None = None):
         return e.code, e.read().decode()[:400]
 
 
-def get_json(url: str):
+def get_json(url: str, token: str):
+    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
     try:
-        with urllib.request.urlopen(url, timeout=30) as r:
+        with urllib.request.urlopen(request, timeout=30) as r:
             return r.status, json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()[:400]
@@ -101,7 +102,7 @@ def main() -> None:
 
     print("\n=== 审计查询 ===")
     # M2-06：审计接口按用户归属查询，必须带 token
-    s, rows = get_json(f"{BASE}/audit/smoke-1?token={token}")
+    s, rows = get_json(f"{BASE}/audit/smoke-1", token)
     ok = s == 200 and rows.get("rows")
     print(f"[{'OK ' if ok else 'FAIL'}] 审计记录 {len(rows.get('rows', [])) if isinstance(rows, dict) else 0} 条")
     if ok:
@@ -109,7 +110,7 @@ def main() -> None:
         print(f"       {r['question'][:20]} | 工具={r['intent']} | {r['latency_ms']}ms")
 
     draft = asyncio.run(tool_checks(token))
-    print(f"\n草稿令牌：{draft['token']}（下一步 /draft/confirm 可落库）")
+    print("\n草稿已生成，可在工作台预览后确认。")
 
 
 if __name__ == "__main__":

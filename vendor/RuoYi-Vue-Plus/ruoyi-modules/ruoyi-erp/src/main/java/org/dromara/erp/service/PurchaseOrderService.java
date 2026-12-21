@@ -36,6 +36,7 @@ import java.math.RoundingMode;
 import java.time.YearMonth;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 采购订单服务
@@ -66,15 +67,16 @@ public class PurchaseOrderService {
 
     /** 接受有请求号的建单，同时兼容原有不传请求号的调用。 */
     @Transactional(rollbackFor = Exception.class)
-    public Long create(PoOrderSaveBo bo, String requestId) {
+    public Long create(PoOrderSaveBo bo, String requestId, String sessionId) {
         if (requestId == null) {
             return insertOrder(bo);
         }
         Long userId = LoginHelper.getUserId();
         String payloadHash = SecureUtil.sha256(JsonUtils.toJsonString(bo));
-        createRequestMapper.reserve(requestId, userId, payloadHash);
+        createRequestMapper.reserve(requestId, userId, payloadHash, sessionId);
         PoCreateRequestMapper.RequestEntry request = createRequestMapper.findForUpdate(requestId);
-        if (!userId.equals(request.userId()) || !payloadHash.equals(request.payloadHash())) {
+        if (!userId.equals(request.userId()) || !payloadHash.equals(request.payloadHash())
+            || !Objects.equals(sessionId, request.sessionId())) {
             throw new ServiceException("该建单请求号已使用，提交人或订单内容不同", 409);
         }
         if (request.orderId() != null) {

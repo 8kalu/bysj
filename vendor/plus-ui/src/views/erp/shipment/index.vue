@@ -1,5 +1,6 @@
 <template>
-  <div class="app-container">
+  <div class="erp-page app-container">
+    <ErpPageHeader title="出库单" />
     <el-form :model="queryParams" :inline="true" v-show="showSearch">
       <el-form-item label="出库单号" prop="shipmentNo">
         <el-input v-model="queryParams.shipmentNo" placeholder="请输入出库单号" clearable style="width: 190px" @keyup.enter="handleQuery" />

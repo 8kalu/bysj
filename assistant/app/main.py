@@ -15,7 +15,6 @@ M2-06：所有带 token 的入口统一走 auth.verify_token（HS256 验签 + ER
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import logging
 import time
@@ -23,12 +22,12 @@ import uuid
 from decimal import Decimal, ROUND_HALF_UP
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Path, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import agent, audit, auth, config, db, draft_store, tools
+from . import agent, audit, auth, config, db, draft_store, rag, tools
 from .tools import ToolContext
 
 logger = logging.getLogger(__name__)
@@ -50,10 +49,9 @@ app.add_middleware(
 class ChatRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    question: str
+    question: str = Field(max_length=4000)
     token: str
-    session_id: str = Field("", alias="sessionId")
-    history: list[dict] = Field(default_factory=list)
+    session_id: str = Field("", alias="sessionId", pattern=r"^[A-Za-z0-9_-]{0,64}$")
     # M3-01 验收钩子：仅在 ENABLE_DEBUG_TOOLS=1 时生效，制造可取消窗口
     step_delay_ms: int = Field(0, alias="stepDelayMs")
 
@@ -84,19 +82,20 @@ class ToolCallRequest(BaseModel):
 async def require_user(token: str) -> dict:
     """验签 + ERP 活跃校验；失败一律 401，不允许降级为「未登录也能用」。"""
     payload = await auth.verify_token(token)
-    if not payload:
+    if not auth.user_id(payload):
         raise HTTPException(status_code=401, detail="登录状态无效或已失效，请重新登录")
     return payload
 
 
 def new_session_id() -> str:
-    return f"s{int(time.time() * 1000)}"
+    return uuid.uuid4().hex
 
 
 # M3-01：进行中的 SSE 生成任务（单实例内有效，run 结束即从字典移除）
 # 结构：{runId: {task, queue, userId, sessionId, question, started, cancelled}}
 ACTIVE_RUNS: dict[str, dict] = {}
 END_MARKER = {"type": "__end__"}
+AUDIT_TASKS: set[asyncio.Task] = set()
 
 
 def _sse(event: dict) -> str:
@@ -104,14 +103,16 @@ def _sse(event: dict) -> str:
     return "data: " + json.dumps(event, ensure_ascii=False, default=str) + "\n\n"
 
 
-def _write_audit(session_id: str, question: str, user_id, dept_id, outcome: dict) -> int:
+async def _save_turn(ctx: ToolContext, question: str, dept_id: int | None, outcome: dict) -> str:
     trace = outcome["trace"]
-    return audit.write(
-        session_id=session_id,
-        user_id=user_id,
+    return await asyncio.to_thread(
+        audit.write,
+        event_key=ctx.audit_event_key,
+        session_id=ctx.session_id,
+        user_id=ctx.user_id,
         dept_id=dept_id,
         question=question,
-        intent=",".join(t["name"] for t in trace["tools"]) or "chat",
+        intent=",".join(dict.fromkeys(t["name"] for t in trace["tools"])) or "chat",
         tool_trace=trace["tools"],
         blocks=outcome["blocks"],
         answer=outcome["reply"],
@@ -121,21 +122,20 @@ def _write_audit(session_id: str, question: str, user_id, dept_id, outcome: dict
     )
 
 
-def _write_cancel_audit(session_id: str, question: str, user_id, dept_id, started: float) -> int:
-    """M3-01：取消也留痕，但不写「没发生过的回答」。"""
-    return audit.write(
-        session_id=session_id,
-        user_id=user_id,
-        dept_id=dept_id,
-        question=question,
-        intent="cancelled",
-        tool_trace=[],
-        blocks=[],
-        answer="",
-        latency_ms=int((time.time() - started) * 1000),
-        token_in=0,
-        token_out=0,
-    )
+async def _save_cancel(ctx: ToolContext, question: str, dept_id: int | None, started: float) -> None:
+    try:
+        await asyncio.to_thread(
+            audit.write, event_key=ctx.audit_event_key, session_id=ctx.session_id, user_id=ctx.user_id,
+            dept_id=dept_id, question=question, intent="cancelled", tool_trace=[], blocks=[],
+            answer="", latency_ms=int((time.monotonic() - started) * 1000), token_in=0, token_out=0,
+        )
+    except Exception:  # noqa: BLE001
+        logger.error("取消会话的审计写入失败")
+
+
+def _bearer(request: Request) -> str:
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    return token if scheme.lower() == "bearer" else ""
 
 
 # ---------------------------------------------------------------- 路由
@@ -167,107 +167,77 @@ async def list_tools() -> dict:
 
 @app.post("/chat")
 async def chat(req: ChatRequest) -> dict:
-    if not req.question.strip():
-        raise HTTPException(status_code=400, detail="question 不能为空")
-
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="请输入问题")
     payload = await require_user(req.token)
-    session_id = req.session_id or new_session_id()
-    user_id, dept_id = auth.user_id(payload), auth.dept_id(payload)
-    ctx = ToolContext(token=req.token, user_id=user_id, session_id=session_id)
-
-    outcome = await agent.run(session_id, req.question.strip(), ctx, req.history)
-    audit_id = _write_audit(session_id, req.question, user_id, dept_id, outcome)
-    outcome["auditId"] = audit_id
+    ctx = ToolContext(req.token, auth.user_id(payload), req.session_id or new_session_id(), uuid.uuid4().hex)
+    try:
+        history = await asyncio.to_thread(audit.history, ctx.session_id, ctx.user_id)
+        outcome = await agent.run(ctx.session_id, question, ctx, history)
+        outcome["auditId"] = await _save_turn(ctx, question, auth.dept_id(payload), outcome)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("对话或审计失败：%s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="助理暂未完成本轮处理，请重试") from exc
     return outcome
 
 
 @app.post("/chat/stream")
 async def chat_stream(req: ChatRequest) -> StreamingResponse:
-    """SSE 版对话：边执行边推送工具进度与产物块。
-
-    事件类型（M3-01 新增 meta / cancelled）：
-      meta        {"type","runId","sessionId"}  ← 首帧，前端拿到 runId 才能取消
-      step_start  {"type","tool","args"}
-      step_end    {"type","tool","status","ms"}
-      block       {"type","block":{...}}
-      cancelled   {"type","runId","message"}
-      done        {"type","reply","blocks","trace","sessionId","auditId","runId"}
-      error       {"type","message"}
-    """
-    if not req.question.strip():
-        raise HTTPException(status_code=400, detail="question 不能为空")
-
-    payload = await require_user(req.token)
-    session_id = req.session_id or new_session_id()
-    user_id, dept_id = auth.user_id(payload), auth.dept_id(payload)
-    ctx = ToolContext(token=req.token, user_id=user_id, session_id=session_id)
     question = req.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="请输入问题")
+    payload = await require_user(req.token)
     run_id = uuid.uuid4().hex
-    started = time.time()
-    # 生产恒为 0；只有本地 debug 实例 + 显式 stepDelayMs 才制造延迟窗口
-    step_delay = (req.step_delay_ms / 1000.0
+    ctx = ToolContext(req.token, auth.user_id(payload), req.session_id or new_session_id(), run_id)
+    dept_id = auth.dept_id(payload)
+    started = time.monotonic()
+    step_delay = (min(req.step_delay_ms, 5000) / 1000.0
                   if config.ENABLE_DEBUG_TOOLS and req.step_delay_ms > 0 else 0.0)
-
     queue: asyncio.Queue = asyncio.Queue()
-
-    async def emit(event: dict) -> None:
-        await queue.put(event)
 
     async def runner() -> dict:
         try:
-            return await agent.run(session_id, question, ctx, req.history,
-                                   emit=emit, step_delay=step_delay)
+            history = await asyncio.to_thread(audit.history, ctx.session_id, ctx.user_id)
+            return await agent.run(ctx.session_id, question, ctx, history, emit=queue.put, step_delay=step_delay)
         finally:
-            # put_nowait：任务被取消时 finally 里的 await 可能再次被中断
             queue.put_nowait(END_MARKER)
 
     async def generator():
         task = asyncio.create_task(runner())
-        ACTIVE_RUNS[run_id] = {
-            "task": task, "queue": queue,
-            "userId": user_id, "sessionId": session_id,
-            "question": question, "started": started, "cancelled": False,
-        }
+        entry = {"task": task, "queue": queue, "userId": ctx.user_id, "cancelled": False}
+        ACTIVE_RUNS[run_id] = entry
+        terminal = False
         try:
-            yield _sse({"type": "meta", "runId": run_id, "sessionId": session_id})
-            while True:
-                event = await queue.get()
-                if event is END_MARKER:
-                    break
-                yield _sse(event)
-
-            try:
-                outcome = await task
-            except asyncio.CancelledError:
-                # 服务端真中断：cancelled 事件已由 /chat/cancel 推入队列，这里只补审计
-                _write_cancel_audit(session_id, question, user_id, dept_id, started)
-                return
-            except Exception as exc:  # noqa: BLE001
-                yield _sse({"type": "error", "message": f"执行失败：{exc}"})
+            yield _sse({"type": "meta", "runId": run_id, "sessionId": ctx.session_id})
+            while (event := await queue.get()) is not END_MARKER:
+                if event["type"] != "cancelled":
+                    yield _sse(event)
+            if entry["cancelled"]:
+                await _save_cancel(ctx, question, dept_id, started)
+                terminal = True
+                yield _sse({"type": "cancelled", "runId": run_id, "message": "已停止生成"})
                 return
 
-            try:
-                audit_id = _write_audit(session_id, question, user_id, dept_id, outcome)
-            except Exception:  # noqa: BLE001
-                # 审计写失败不能让用户拿不到回答（曾经因 intent 列超长导致整条 SSE 中断）
-                audit_id = None
-            yield _sse({
-                "type": "done",
-                "sessionId": session_id,
-                "auditId": audit_id,
-                "runId": run_id,
-                "reply": outcome["reply"],
-                "blocks": outcome["blocks"],
-                "trace": outcome["trace"],
-            })
+            outcome = await task
+            outcome["auditId"] = await _save_turn(ctx, question, dept_id, outcome)
+            terminal = True
+            yield _sse({"type": "done", "runId": run_id, **outcome})
+        except Exception as exc:  # noqa: BLE001
+            terminal = True
+            logger.error("流式对话或审计失败：%s", type(exc).__name__)
+            yield _sse({"type": "error", "message": "助理暂未完成本轮处理，请重试"})
         finally:
             ACTIVE_RUNS.pop(run_id, None)
             if not task.done():
                 task.cancel()
+            if not terminal:
+                pending = asyncio.create_task(_save_cancel(ctx, question, dept_id, started))
+                AUDIT_TASKS.add(pending)
+                pending.add_done_callback(AUDIT_TASKS.discard)
 
     return StreamingResponse(
-        generator(),
-        media_type="text/event-stream",
+        generator(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
@@ -285,63 +255,86 @@ async def cancel_run(req: CancelRequest) -> dict:
         raise HTTPException(status_code=403, detail="无法取消其他用户的生成任务")
 
     entry["cancelled"] = True
-    # 先推事件再 cancel：保证前端一定收到 cancelled，不依赖被取消任务的 finally
-    entry["queue"].put_nowait({
-        "type": "cancelled", "runId": req.run_id,
-        "message": "已取消生成，未产生回复",
-    })
     entry["queue"].put_nowait(END_MARKER)
     entry["task"].cancel()
     return {"ok": True, "runId": req.run_id, "status": "cancelling"}
 
 
+async def _draft_for_user(req: ConfirmRequest, payload: dict, draft: dict) -> float:
+    if draft.get("userId") != auth.user_id(payload) and not auth.is_admin(payload):
+        raise HTTPException(status_code=403, detail="草稿不属于当前用户")
+    if time.time() >= draft["created_at"] + draft["expires_in"]:
+        raise HTTPException(status_code=410, detail="草稿已过期，请重新生成")
+    if draft.get("auditEventKey"):
+        try:
+            committed = await asyncio.to_thread(audit.draft_is_audited, draft["auditEventKey"],
+                                                draft["userId"], draft_store.request_id(req.draft_token))
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=503, detail="暂时无法核对草稿审计记录，请重试") from exc
+        if not committed:
+            raise HTTPException(status_code=409, detail="草稿所在的会话尚未完成，请重新生成")
+    try:
+        return tools.normalize_rate(draft["currency"],
+                                    draft["exchangeRate"] if req.exchange_rate is None else req.exchange_rate)
+    except tools.ToolError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/draft/preview")
+async def preview_draft(req: ConfirmRequest) -> dict:
+    payload = await require_user(req.token)
+    try:
+        draft = await asyncio.to_thread(tools.take_draft, req.draft_token)
+    except tools.ToolError as exc:
+        raise HTTPException(status_code=503, detail="草稿暂不可读取，请重试") from exc
+    if not draft:
+        raise HTTPException(status_code=404, detail="草稿不存在或已过期")
+    rate = await _draft_for_user(req, payload, draft)
+    total, amount_base = tools.draft_amounts(draft["items"], rate)
+    return {"supplierId": draft["supplierId"], "supplierName": draft["supplierName"],
+            "currency": draft["currency"], "exchangeRate": str(rate), "totalAmount": str(total),
+            "amountBase": str(amount_base), "orderDate": draft["orderDate"], "expectDate": draft.get("expectDate"),
+            "items": draft["items"], "expiresAt": int((draft["created_at"] + draft["expires_in"]) * 1000)}
+
+
 @app.post("/draft/confirm")
 async def confirm(req: ConfirmRequest) -> dict:
     payload = await require_user(req.token)
-    user_id = auth.user_id(payload)
-    request_id = hashlib.sha256(f"erp:po:draft:{req.draft_token}".encode()).hexdigest()
+    request_id = draft_store.request_id(req.draft_token)
     headers = {"Authorization": f"Bearer {req.token}", "clientid": config.ERP_CLIENT_ID}
 
-    # Redis 草稿只用于初次落库。清理后仍可查询 ERP 持久化的确认结果。
     try:
-        draft = tools.take_draft(req.draft_token)
+        draft = await asyncio.to_thread(tools.take_draft, req.draft_token)
     except tools.ToolError:
         return await _confirmed_order(request_id, headers, req.exchange_rate, missing_status=503)
     if not draft:
         return await _confirmed_order(request_id, headers, req.exchange_rate)
-    if draft.get("expires_in") and time.time() - draft["created_at"] > draft["expires_in"]:
+    if time.time() >= draft["created_at"] + draft["expires_in"]:
         return await _confirmed_order(request_id, headers, req.exchange_rate, missing_status=410)
-
-    owner = draft.get("userId")
-    if owner != user_id and not auth.is_admin(payload):
-        raise HTTPException(status_code=403, detail="草稿不属于当前用户，无法确认")
-
-    try:
-        rate = tools.normalize_rate(draft.get("currency"),
-                                    draft.get("exchangeRate") if req.exchange_rate is None
-                                    else req.exchange_rate)
-    except tools.ToolError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    rate = await _draft_for_user(req, payload, draft)
 
     payload_erp = {
         "supplierId": draft["supplierId"],
         "orderDate": draft["orderDate"],
         "expectDate": draft.get("expectDate"),
         "currency": draft["currency"],
-        "exchangeRate": rate,
+        "exchangeRate": str(rate),
         "remark": "由智能助理生成（已人工确认）",
         "items": [
             {"itemId": i["itemId"], "qty": i["qty"], "price": i["price"], "expectDate": i.get("expectDate")}
             for i in draft["items"]
         ],
     }
-    order_id = await _confirmation_erp("POST", "/erp/po",
-                                        {**headers, "Idempotency-Key": request_id}, payload_erp)
+    create_headers = {**headers, "Idempotency-Key": request_id}
+    if draft.get("sessionId"):
+        create_headers["X-ERP-Assistant-Session"] = draft["sessionId"]
+    await _confirmation_erp("POST", "/erp/po", create_headers, payload_erp)
+    result = await _confirmed_order(request_id, headers, None)
     try:
-        tools.drop_draft(req.draft_token)
+        await asyncio.to_thread(tools.drop_draft, req.draft_token)
     except tools.ToolError:
         logger.warning("订单已创建，草稿清理失败，草稿会自动过期")
-    return _confirmation_result(order_id, rate)
+    return result
 
 
 async def _confirmation_erp(method: str, path: str, headers: dict, data: dict | None = None):
@@ -371,31 +364,29 @@ async def _confirmed_order(request_id: str, headers: dict, requested_rate: Decim
             Decimal("0.000001"), rounding=ROUND_HALF_UP
         ) != rate:
             raise HTTPException(status_code=409, detail="订单已确认，不能通过重试更改汇率")
-    return _confirmation_result(result["orderId"], float(rate))
+    return {**result, "exchangeRate": float(rate), "message": "采购订单已创建（草稿状态）"}
 
 
-def _confirmation_result(order_id, rate: float) -> dict:
-    return {"orderId": order_id, "message": "采购订单已创建（草稿状态）", "exchangeRate": rate}
+@app.get("/sessions/{session_id}")
+async def get_session(request: Request, session_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")) -> dict:
+    payload = await require_user(_bearer(request))
+    return {"messages": await asyncio.to_thread(audit.history, session_id, auth.user_id(payload))}
 
 
 @app.get("/audit/{session_id}")
-async def list_audit(session_id: str, request: Request) -> dict:
-    token = request.query_params.get("token") or ""
-    if not token:
-        auth_header = request.headers.get("Authorization") or ""
-        token = auth_header[7:] if auth_header.lower().startswith("bearer ") else ""
-    payload = await require_user(token)
+async def list_audit(request: Request, session_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")) -> dict:
+    payload = await require_user(_bearer(request))
+    user_id = None if auth.is_admin(payload) else auth.user_id(payload)
+    return {"rows": await asyncio.to_thread(audit.entries, session_id, user_id)}
 
-    params: list = [session_id]
-    sql = ("select id, session_id, user_id, question, intent, tool_name, latency_ms, "
-           "       token_in, token_out, is_denied, create_time "
-           "  from ai_audit_log where session_id = %s")
-    if not auth.is_admin(payload):
-        uid = auth.user_id(payload)
-        sql += " and user_id = %s"
-        params.append(uid)
-    sql += " order by create_time desc limit 50"
-    return {"rows": db.query(sql, tuple(params))}
+
+@app.get("/citations/{chunk_id}")
+async def read_citation(chunk_id: int, request: Request) -> dict:
+    await require_user(_bearer(request))
+    row = await asyncio.to_thread(rag.retriever.get_chunk, chunk_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="条款已停用、过期或不存在")
+    return row
 
 
 @app.post("/debug/tool/{name}")

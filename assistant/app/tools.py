@@ -7,11 +7,12 @@
 """
 from __future__ import annotations
 
+import math
 import time
 import uuid
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Awaitable, Callable
 
 import httpx
@@ -58,6 +59,7 @@ class ToolContext:
     token: str
     user_id: int | None = None
     session_id: str = ""
+    audit_event_key: str | None = None
 
 
 class ToolError(Exception):
@@ -144,19 +146,35 @@ def is_foreign(currency) -> bool:
 
 
 def normalize_rate(currency, rate, last_rate=None) -> float:
-    """与后端 ErpRateRule / erp_currency_check.py 同口径：外币必须显式有效汇率。"""
-    if not is_foreign(currency):
-        return 1.0 if rate is None else float(rate)
+    """汇率采用 ERP 存储的六位小数口径。"""
+    foreign = is_foreign(currency)
     if rate is None:
-        hint = f"；上次使用过 {last_rate}，可参考" if last_rate else ""
-        raise ToolError(f"供应商币种为 {currency}，外币订单必须提供 exchange_rate（汇率）后才能生成草稿{hint}")
+        if not foreign:
+            return 1.0
+        hint = f"，上次汇率 {last_rate} 可供参考" if last_rate else ""
+        raise ToolError(f"供应商币种为 {currency}，请提供原币兑人民币汇率{hint}")
     try:
-        value = float(rate)
-    except (TypeError, ValueError) as exc:  # noqa: BLE001
-        raise ToolError("汇率必须是数字") from exc
-    if value <= 0 or value == 1:
-        raise ToolError(f"外币订单汇率必须大于 0 且不能为 1（当前 {value}）")
-    return value
+        value = Decimal(str(rate))
+        if not value.is_finite() or value <= 0 or value >= Decimal("1e12"):
+            raise InvalidOperation
+        value = value.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise ToolError("请输入有效且大于零的汇率") from exc
+    if foreign and (value == 0 or value == 1):
+        raise ToolError("外币订单的汇率必须大于零且不能为 1")
+    if not foreign and value != 1:
+        raise ToolError("人民币订单的汇率为 1")
+    return float(value)
+
+
+def line_amount(qty, price) -> Decimal:
+    return (Decimal(str(qty)) * Decimal(str(price))).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+
+
+def draft_amounts(items: list[dict], rate: float) -> tuple[Decimal, Decimal]:
+    original = sum((line_amount(item["qty"], item["price"]) for item in items), Decimal(0))
+    converted = (original * Decimal(str(rate))).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+    return original, converted
 
 
 # ---------------------------------------------------------------- 知识库
@@ -440,34 +458,35 @@ async def create_po_draft(supplier_id: int,
     rate = normalize_rate(currency, exchange_rate, last_rate)
 
     normalized = []
-    amount = 0.0
     for line in items:
         raw_item = line.get("item_id")
-        qty = float(line.get("qty") or 0)
+        try:
+            qty = float(line.get("qty") or 0)
+            price = float(line.get("price") or 0)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ToolError("明细数量和单价应为数字") from exc
         if raw_item in (None, ""):
             raise ToolError("明细缺少物料：请给出物料主键 ID（如 1000001）或编码（如 ITM0001）")
-        if qty <= 0:
+        if not math.isfinite(qty) or qty <= 0:
             raise ToolError("明细数量必须大于 0")
         if line.get("price") in (None, ""):
             # 缺单价时若静默按 0 建草稿，会生成一张金额为 0 的单，比报错更危险
             raise ToolError("明细缺少单价 price：请先向用户确认单价，不要用 0 代替")
-        price = float(line.get("price"))
-        if price <= 0:
+        if not math.isfinite(price) or price <= 0:
             raise ToolError("明细单价必须大于 0")
         # M3-03：模型可能传主键 ID（1000001）也可能传编码（ITM0001），统一解析
         item = await _resolve_item(raw_item, ctx)
-        line_amount = round(qty * price, 4)
-        amount += line_amount
         normalized.append({
             "itemId": item["id"],
             "itemCode": item.get("itemCode"),
             "itemName": item.get("itemName"),
             "qty": qty,
             "price": price,
-            "amount": line_amount,
+            "amount": float(line_amount(qty, price)),
             "expectDate": line.get("expect_date") or expect_date,
         })
 
+    amount, amount_base = draft_amounts(normalized, rate)
     token = uuid.uuid4().hex
     draft = {
         "token": token,
@@ -477,13 +496,15 @@ async def create_po_draft(supplier_id: int,
         "supplierName": supplier.get("supplierName"),
         "currency": currency,
         "exchangeRate": rate,
-        "amountBase": round(amount * rate, 4),
+        "amountBase": float(amount_base),
         "lastRate": last_rate,
         "orderDate": order_date or date.today().isoformat(),
         "expectDate": expect_date,
         "items": normalized,
-        "totalAmount": round(amount, 4),
+        "totalAmount": float(amount),
         "userId": ctx.user_id,
+        "sessionId": ctx.session_id,
+        "auditEventKey": ctx.audit_event_key,
     }
     # fail-closed：Redis 不可用时直接报错，不静默降级回内存
     try:

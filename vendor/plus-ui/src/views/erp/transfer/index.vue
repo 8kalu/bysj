@@ -1,7 +1,7 @@
 <template>
-  <div class="app-container transfer-page">
+  <div class="erp-page app-container transfer-page">
+    <ErpPageHeader title="库存调拨" description="草稿过账后会同步更新两个仓库的余额与流水" />
     <div class="title-bar">
-      <h3>库存调拨</h3>
       <span class="tip">两仓一进一出、同一事务；草稿不动库存；红冲后两仓库存回到过账前</span>
     </div>
 

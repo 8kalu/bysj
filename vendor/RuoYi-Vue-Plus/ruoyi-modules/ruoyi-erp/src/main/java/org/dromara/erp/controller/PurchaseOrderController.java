@@ -82,8 +82,10 @@ public class PurchaseOrderController extends BaseController {
     @PostMapping
     public R<Long> add(@Validated @RequestBody PoOrderSaveBo bo,
                        @RequestHeader(name = "Idempotency-Key", required = false)
-                       @Pattern(regexp = "[a-f0-9]{64}") String requestId) {
-        return R.ok(purchaseOrderService.create(bo, requestId));
+                       @Pattern(regexp = "[a-f0-9]{64}") String requestId,
+                       @RequestHeader(name = "X-ERP-Assistant-Session", required = false)
+                       @Pattern(regexp = "[A-Za-z0-9_-]{1,64}") String sessionId) {
+        return R.ok(purchaseOrderService.create(bo, requestId, sessionId));
     }
 
     @SaCheckPermission("erp:po:add")

@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 
 import redis
@@ -50,6 +51,11 @@ def _conn() -> redis.Redis:
             retry_on_error=[],
         )
     return _client
+
+
+def request_id(token: str) -> str:
+    """ERP 幂等请求号。确认令牌只留在草稿与用户会话中。"""
+    return hashlib.sha256(f"erp:po:draft:{token}".encode()).hexdigest()
 
 
 def key(token: str) -> str:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, asdict
 from typing import Protocol
+from unicodedata import normalize
 
 from . import config, db
 
@@ -39,22 +40,26 @@ class Hit:
 #
 # 因此不按绝对分数过滤（实测分数不可比：无关题 3.9 高于合法题 2.13），
 # 改用「命中了几个不同的查询词元」；不足 MIN_MATCH_TERMS 只打 confidence=weak，
-# **不丢召回**，由 SYSTEM_PROMPT 要求模型据 weak 说明查不到。
+# 保留为可核对的候选。生成答案只使用强匹配条款。
 
 _STOP_CHARS = set("的了吗呢是在和与及或我你他她它们这那个一不有要请问下给多少怎么什么哪些哪个如何为什么可以需要应该把被对从向就还也都而但")
 
-MIN_MATCH_TERMS = 2
+# 公开制度库中的证据必须处于有效期内。原文与搜索共用同一条件。
+_ACTIVE_DOC = """d.del_flag = '0' and d.status = '0'
+    and (d.effective_date is null or d.effective_date <= current_date)
+    and (d.expire_date is null or d.expire_date >= current_date)"""
 
 
 def query_terms(query: str) -> set[str]:
     """查询切 2-gram（与 MySQL ngram_token_size=2 对齐），去掉含虚词的噪声词元。"""
-    text = "".join(ch for ch in (query or "") if ch.isalnum() or ch == ".")
+    text = "".join(ch for ch in normalize("NFKC", query or "").casefold() if ch.isalnum() or ch == ".")
     grams = {text[i:i + 2] for i in range(len(text) - 1)}
     return {g for g in grams if not (set(g) & _STOP_CHARS)}
 
 
 def _matched_terms(terms: set[str], text: str) -> int:
-    return sum(1 for term in terms if term in text)
+    normalized = normalize("NFKC", text).casefold()
+    return sum(1 for term in terms if term in normalized)
 
 
 class Retriever(Protocol):
@@ -70,24 +75,25 @@ class MysqlNgramRetriever:
     不需要额外分词服务，也不需要向量库。
     """
 
-    _SEARCH_SQL = """
+    _SEARCH_SQL = f"""
         select c.id, c.doc_id, d.title as doc_title, c.clause_no, c.clause_path,
                c.title, c.page_no, c.anchor, c.content,
                match(c.title, c.content) against (%s in natural language mode) as score
         from kb_chunk c
-        join kb_doc d on d.id = c.doc_id and d.del_flag = '0'
-        where match(c.title, c.content) against (%s in natural language mode)
-        order by score desc
+        join kb_doc d on d.id = c.doc_id
+        where {_ACTIVE_DOC} and match(c.title, c.content) against (%s in natural language mode)
+        order by score desc, c.id
         limit %s
     """
 
     # 全文检索召回为空时的兜底（例如查询词太短被 ngram 忽略）
-    _FALLBACK_SQL = """
+    _FALLBACK_SQL = f"""
         select c.id, c.doc_id, d.title as doc_title, c.clause_no, c.clause_path,
                c.title, c.page_no, c.anchor, c.content, 0.0 as score
         from kb_chunk c
-        join kb_doc d on d.id = c.doc_id and d.del_flag = '0'
-        where c.content like %s or c.title like %s
+        join kb_doc d on d.id = c.doc_id
+        where {_ACTIVE_DOC} and (instr(c.content, %s) > 0 or instr(c.title, %s) > 0)
+        order by c.id
         limit %s
     """
 
@@ -95,11 +101,10 @@ class MysqlNgramRetriever:
         q = (query or "").strip()
         if not q:
             return []
-        k = top_k or config.RAG_TOP_K
+        k = max(1, min(top_k or config.RAG_TOP_K, 20))
         rows = db.query(self._SEARCH_SQL, (q, q, k))
         if not rows:
-            like = f"%{q}%"
-            rows = db.query(self._FALLBACK_SQL, (like, like, k))
+            rows = db.query(self._FALLBACK_SQL, (q, q, k))
 
         terms = query_terms(q)
         # 查询本身词元太少（如两个字的短词）时无法要求「两个不同词元」，退化为要求全部命中
@@ -127,11 +132,12 @@ class MysqlNgramRetriever:
 
     def get_chunk(self, chunk_id: int) -> dict | None:
         rows = db.query(
-            """
+            f"""
             select c.id, c.doc_id, d.title as doc_title, d.doc_code,
-                   c.clause_no, c.clause_path, c.title, c.page_no, c.anchor, c.content
+                   c.clause_no, c.clause_path, c.title, c.page_no, c.anchor, c.content,
+                   d.effective_date, d.expire_date
             from kb_chunk c join kb_doc d on d.id = c.doc_id
-            where c.id = %s
+            where c.id = %s and {_ACTIVE_DOC}
             """,
             (chunk_id,),
         )

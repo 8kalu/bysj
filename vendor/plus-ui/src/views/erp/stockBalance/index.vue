@@ -1,5 +1,6 @@
 <template>
-  <div class="p-2 page-shell erp-stockBalance-page">
+  <div class="erp-page p-2 page-shell erp-stockBalance-page">
+    <ErpPageHeader title="库存余额" description="按物料、仓库和批次查询现存数量与锁定量" />
     <div class="search-wrap">
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>

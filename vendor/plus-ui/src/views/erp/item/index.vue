@@ -1,5 +1,6 @@
 <template>
-  <div class="p-2 page-shell erp-item-page">
+  <div class="erp-page p-2 page-shell erp-item-page">
+    <ErpPageHeader title="物料主数据" />
     <div class="search-wrap">
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>

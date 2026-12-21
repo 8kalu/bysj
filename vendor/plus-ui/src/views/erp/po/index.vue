@@ -1,5 +1,6 @@
 <template>
-  <div class="p-2 page-shell erp-po-page">
+  <div class="erp-page p-2 page-shell erp-po-page">
+    <ErpPageHeader title="采购订单" />
     <!-- 筛选 -->
     <el-card shadow="hover" class="search-panel">
       <template #header>
@@ -30,7 +31,7 @@
     <el-card shadow="hover" class="table-panel">
       <template #header>
         <div class="toolbar-shell">
-          <div class="table-heading"><h3>采购订单</h3></div>
+          <div class="table-heading"><h3>订单列表</h3></div>
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" v-hasPermi="['erp:po:add']" @click="handleAdd">新建采购单</el-button>
           </div>
@@ -275,10 +276,13 @@ const total = ref(0);
 const supplierOptions = ref<SupplierVO[]>([]);
 const itemOptions = ref<ItemVO[]>([]);
 
+const route = useRoute();
+const filterOrderNo = () => typeof route.query.orderNo === 'string' ? route.query.orderNo : undefined;
+
 const queryParams = reactive<PoOrderQuery>({
   pageNum: 1,
   pageSize: 10,
-  orderNo: undefined,
+  orderNo: filterOrderNo(),
   supplierId: undefined,
   status: undefined
 });
@@ -467,6 +471,12 @@ async function loadOptions() {
   supplierOptions.value = (sup as any).data?.rows || [];
   itemOptions.value = (item as any).data?.rows || [];
 }
+
+watch(() => route.query.orderNo, () => {
+  if (route.path !== '/erp/po') return;
+  queryParams.orderNo = filterOrderNo();
+  handleQuery();
+});
 
 onMounted(async () => {
   await loadOptions();
