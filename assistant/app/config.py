@@ -27,7 +27,7 @@ def _int(name: str, default: int) -> int:
 DB_HOST = os.getenv("ERP_DB_HOST", "127.0.0.1")
 DB_PORT = _int("ERP_DB_PORT", 3306)
 DB_USER = os.getenv("ERP_DB_USER", "ruoyi")
-DB_PASSWORD = os.getenv("ERP_DB_PASSWORD", "ruoyi123")
+DB_PASSWORD = os.getenv("ERP_DB_PASSWORD", "")
 DB_NAME = os.getenv("ERP_DB_NAME", "ry-erp")
 
 # ---- RuoYi 后端 ----
@@ -42,7 +42,7 @@ LLM_TIMEOUT = _int("LLM_TIMEOUT", 60)
 
 # ---- 助理侧鉴权（M2-06）----
 # 必须与后端 application.yml 的 sa-token.jwt-secret-key 一致；换密钥时两边同步
-ERP_JWT_SECRET = os.getenv("ERP_JWT_SECRET", "abcdefghijklmnopqrstuvwxyz").strip()
+ERP_JWT_SECRET = os.getenv("ERP_JWT_SECRET", "").strip()
 # CORS 白名单（逗号分隔）；单人自用 + 本机前后端分离，不再放开 *
 ALLOWED_ORIGINS = [
     x.strip() for x in os.getenv(
@@ -58,10 +58,10 @@ ENABLE_DEBUG_TOOLS = os.getenv("ENABLE_DEBUG_TOOLS", "0").strip() == "1"
 TOKEN_CACHE_TTL = _int("TOKEN_CACHE_TTL", 30)
 
 # ---- Redis 草稿存储（M3-01）----
-# 缺省值对齐后端 application-dev.yml 的 spring.data.redis（实测 6379 需密码）
+# 同时接受助理的旧变量和 Spring Boot 的 Redis 密码变量。
 REDIS_HOST = os.getenv("REDIS_HOST", "127.0.0.1")
 REDIS_PORT = _int("REDIS_PORT", 6379)
-REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "ruoyi123")
+REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "") or os.getenv("SPRING_DATA_REDIS_PASSWORD", "")
 REDIS_DB = _int("REDIS_DB", 0)
 REDIS_TIMEOUT = _int("REDIS_TIMEOUT", 1)
 DRAFT_KEY_PREFIX = os.getenv("DRAFT_KEY_PREFIX", "erp-ai:draft:")

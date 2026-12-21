@@ -458,7 +458,7 @@ async function onCustomerChange(id: any) {
     const rows: any[] = res.data?.rows || [];
     const last = rows
       .filter((o) => Number(o.exchangeRate) > 1)
-      .sort((a, b) => String(b.orderDate || '').localeCompare(String(a.orderDate || '')))[0];
+      .toSorted((a, b) => String(b.orderDate || '').localeCompare(String(a.orderDate || '')))[0];
     if (last) form.exchangeRate = Number(last.exchangeRate);
   } catch {
     // 取不到历史值则保持手填，不阻断录单

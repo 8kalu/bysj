@@ -50,9 +50,9 @@
                 <div class="cell-sub">{{ row.supplierName || '-' }}</div>
               </template>
             </el-table-column>
-            <el-table-column width="86" align="right">
+            <el-table-column min-width="115" align="right">
               <template #default="{ row }">
-                <div class="cell-main">{{ money(row.totalAmount) }}</div>
+                <div class="cell-main">{{ money(row.totalAmount, row.currency) }}</div>
                 <div class="cell-sub">{{ poStatus(row.status) }}</div>
               </template>
             </el-table-column>
@@ -76,9 +76,9 @@
                 <div class="cell-sub">{{ row.customerName || '-' }}</div>
               </template>
             </el-table-column>
-            <el-table-column width="86" align="right">
+            <el-table-column min-width="115" align="right">
               <template #default="{ row }">
-                <div class="cell-main">{{ money(row.totalAmount) }}</div>
+                <div class="cell-main">{{ money(row.totalAmount, row.currency) }}</div>
                 <div class="cell-sub">{{ soStatus(row.status) }}</div>
               </template>
             </el-table-column>
@@ -124,8 +124,11 @@ const today = computed(() =>
 );
 const poStatus = (s: string) => PO_STATUS[s] || s;
 const soStatus = (s: string) => SO_STATUS[s] || s;
-const money = (v: any) =>
-  v == null ? '-' : Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (value: number | string | undefined, currency = 'CNY') => {
+  if (value == null) return '—';
+  const amount = Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return currency === 'CNY' ? `¥${amount}` : `${currency} ${amount}`;
+};
 
 const kpis = computed(() => [
   { label: '本月采购额', value: money(data.value.poMonthAmount), hint: '已审核及入库订单合计', tone: 'blue' },

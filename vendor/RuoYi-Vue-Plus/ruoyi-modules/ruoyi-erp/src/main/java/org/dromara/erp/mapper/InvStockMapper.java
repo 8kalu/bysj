@@ -26,19 +26,26 @@ public interface InvStockMapper extends BaseMapperPlus<InvStock, InvStock> {
                              @Param("warehouseId") Long warehouseId,
                              @Param("batchNo") String batchNo);
 
-    /**
-     * 库存余额与流水汇总是否一致（对账用），返回不一致的记录数
-     */
+    /** 同时核对实物与锁定库存，流水记录缺失余额也计入差异。 */
     @Select("""
-        select count(1) from (
-            select s.id
-            from inv_stock s
-            left join (
-                select item_id, warehouse_id, batch_no, sum(change_qty) as total
-                from inv_stock_log group by item_id, warehouse_id, batch_no
-            ) l on l.item_id = s.item_id and l.warehouse_id = s.warehouse_id and l.batch_no = s.batch_no
-            where s.qty <> ifnull(l.total, 0)
-        ) t
+        with ledger as (
+            select item_id, warehouse_id, batch_no,
+                   sum(change_qty) as qty, sum(change_locked) as locked_qty
+            from inv_stock_log
+            group by item_id, warehouse_id, batch_no
+        ), stock_keys as (
+            select item_id, warehouse_id, batch_no from inv_stock
+            union
+            select item_id, warehouse_id, batch_no from ledger
+        )
+        select count(*)
+        from stock_keys k
+        left join inv_stock s
+          on s.item_id = k.item_id and s.warehouse_id = k.warehouse_id and s.batch_no <=> k.batch_no
+        left join ledger l
+          on l.item_id = k.item_id and l.warehouse_id = k.warehouse_id and l.batch_no <=> k.batch_no
+        where s.id is null or s.qty <> coalesce(l.qty, 0) or s.locked_qty <> coalesce(l.locked_qty, 0)
+           or s.qty < 0 or s.locked_qty < 0 or s.locked_qty > s.qty
         """)
     int countMismatch();
 }

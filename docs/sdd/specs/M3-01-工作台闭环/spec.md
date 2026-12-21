@@ -87,7 +87,7 @@ SDD Spec 模板
 |---|---|---|---|---|---|
 | POST | `/chat/stream` | `require_user` | 原入参 + `stepDelayMs`（可选，仅 debug 生效） | SSE 首帧新增 `meta{runId,sessionId}`，取消时新增 `cancelled{runId}` | 既有事件不变 |
 | POST | `/chat/cancel` | `require_user` + runId 归属 | `{token, runId}` | `{ok, runId, status: cancelling/finished}` | 新增 |
-| POST | `/draft/confirm` | 不变 | 不变 | 不变；Redis 异常时 503 | 草稿源改 Redis |
+| POST | `/draft/confirm` | 不变 | 不变 | 重试返回原订单，未提交且 Redis 异常时 503 | 草稿保存在 Redis，提交结果保存在 ERP |
 | GET | `/health` | 无 | 无 | 增加 `draftStore: redis(ok)/error` | 新增字段 |
 | GET | `/erp/dashboard/summary` | 不变 | 不变 | 不变 | **沿用，不新建** |
 
@@ -102,7 +102,7 @@ SDD Spec 模板
 
 - **AC-1** 生成草稿后 Redis 存在 `erp-ai:draft:<token>` 且 TTL 在 (0, 900] 区间｜验证：`scripts/assistant_workbench_test.py#redis_key_exists`
 - **AC-2** 启动**第二个助理进程**（8002，空内存）能用同一 token 成功确认落库，证明草稿不依赖进程内存｜验证：`scripts/assistant_workbench_test.py#cross_process_draft`
-- **AC-3** 确认成功后 Redis 键被删除，二次确认返回 404/410｜验证：`scripts/assistant_workbench_test.py#draft_consumed`
+- **AC-3** 确认成功后清理 Redis 草稿，同一提交人重试返回原订单。并发确认只新增一张订单。验证使用 `scripts/assistant_draft_test.py` 和 `scripts/assistant_workbench_test.py`
 - **AC-4** 跨用户确认仍 403 且草稿未被消费｜验证：`scripts/assistant_workbench_test.py#cross_user_403`
 - **AC-5** `/health` 返回 `draftStore=redis(ok)`；连到错误 Redis 端口的助理实例 `draftStore=error`，且生成草稿明确报错、不静默成功｜验证：`scripts/assistant_workbench_test.py#fail_closed`
 - **AC-6** `/chat/stream` 首个 SSE 事件是 `meta`，含非空 `runId` 与 `sessionId`｜验证：`scripts/assistant_workbench_test.py#meta_first_frame`

@@ -1,4 +1,4 @@
-import type { StockBalanceForm, StockBalanceQuery, StockBalanceVO } from '@/api/erp/stockBalance/types';
+import type { StockBalanceQuery, StockBalanceVO } from '@/api/erp/stockBalance/types';
 import type { PageResult } from '@/api/types';
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
@@ -24,42 +24,5 @@ export const getStockBalance = (id: string | number): AxiosPromise<StockBalanceV
   return request({
     url: '/erp/stockBalance/' + id,
     method: 'get'
-  });
-};
-
-/**
- * 新增库存余额
- * @param data
- */
-export const addStockBalance = (data: StockBalanceForm) => {
-  return request({
-    url: '/erp/stockBalance',
-    method: 'post',
-    data: data
-  });
-};
-
-/**
- * 修改库存余额
- * @param data
- */
-export const updateStockBalance = (data: StockBalanceForm) => {
-  return request({
-    url: '/erp/stockBalance',
-    method: 'put',
-    data: data
-  });
-};
-
-
-
-/**
- * 删除库存余额
- * @param id
- */
-export const delStockBalance = (id: string | number | Array<string | number>) => {
-  return request({
-    url: '/erp/stockBalance/' + id,
-    method: 'delete'
   });
 };

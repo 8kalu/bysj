@@ -312,8 +312,8 @@ const handleAdd = () => {
 /** 修改按钮操作 */
 const handleUpdate = async (row?: Partial<ItemVO>) => {
   reset();
-  const _id = row?.id || ids.value[0];
-  const res = await getItem(_id);
+  const selectedId = row?.id || ids.value[0];
+  const res = await getItem(selectedId);
   Object.assign(form.value, res.data);
   showDialog('修改物料主数据');
 };
@@ -337,9 +337,9 @@ const submitForm = () => {
 
 /** 删除按钮操作 */
 const handleDelete = async (row?: Partial<ItemVO>) => {
-  const _ids = row?.id || ids.value;
-  await modal.confirm('是否确认删除物料主数据编号为"' + _ids + '"的数据项？');
-  await delItem(_ids);
+  const selectedIds = row?.id || ids.value;
+  await modal.confirm('是否确认删除物料主数据编号为"' + selectedIds + '"的数据项？');
+  await delItem(selectedIds);
   modal.msgSuccess('删除成功');
   await getList();
 };

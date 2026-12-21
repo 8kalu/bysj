@@ -1,10 +1,10 @@
 -- =============================================================
 -- 跨境 ERP 业务库建表脚本
--- 适用：RuoYi-Vue-Plus 6.x 基础库（ry-vue）之上
+-- 适用：已导入 RuoYi-Vue-Plus 6.x 基础表的 ry-erp
 -- 约定：主键 bigint(20) 非自增（MyBatis-Plus 雪花 ID）
 --       公共字段 create_dept/create_by/create_time/update_by/update_time
---       create table 不带库名，导入前先 USE `ry-vue`
--- 执行：mysql -uroot -p --default-character-set=utf8mb4 ry-vue -e "source erp_schema.sql"
+--       create table 不带库名，导入前先 USE `ry-erp`
+-- 新库由 python deploy/init_db.py 初始化。
 -- =============================================================
 
 SET NAMES utf8mb4;
@@ -49,9 +49,11 @@ create table md_supplier (
     contact         varchar(64)   default null            comment '联系人',
     phone           varchar(32)   default null            comment '联系电话',
     email           varchar(128)  default null            comment '邮箱',
+    address         varchar(255)  default null            comment '供应商地址',
     level           char(1)       default 'C'             comment '供应商等级（A/B/C）',
     payment_days    int           default 0               comment '账期(天)',
     country         varchar(8)    default 'CN'            comment '国家代码',
+    tax_no          varchar(64)   default null            comment '税号',
     currency        varchar(8)    default 'CNY'           comment '结算币种',
     status          char(1)       default '0'             comment '状态（0正常 1停用）',
     del_flag        char(1)       default '0'             comment '删除标志（0存在 1删除）',
@@ -122,6 +124,8 @@ create table inv_stock_log (
     change_qty      decimal(18,4) not null                comment '变动数量（正入负出）',
     before_qty      decimal(18,4) not null default 0      comment '变动前数量',
     after_qty       decimal(18,4) not null default 0      comment '变动后数量',
+    unit_cost       decimal(18,6) default null            comment '本次变动单价（成本预留）',
+    amount          decimal(18,2) default null            comment '本次变动金额（成本预留）',
     operator_id     bigint(20)    default null            comment '操作人',
     create_dept     bigint(20)    default null            comment '创建部门',
     create_by       bigint(20)    default null            comment '创建者',
@@ -197,12 +201,16 @@ create table po_order_item (
 create table po_receipt (
     id              bigint(20)    not null                comment '主键',
     receipt_no      varchar(32)   not null                comment '入库单号',
-    order_id        bigint(20)    not null                comment '关联采购订单ID',
+    order_id        bigint(20)    default null            comment '关联采购订单ID（无单入库为空）',
     warehouse_id    bigint(20)    not null                comment '收货仓库ID',
     receipt_date    date          not null                comment '入库日期',
     status          char(1)       not null default '0'    comment '状态（0草稿 1已过账）',
     operator_id     bigint(20)    default null            comment '经办人',
     post_time       datetime      default null            comment '过账时间',
+    reverse_time    datetime      default null            comment '红冲时间',
+    reverse_by      bigint        default null            comment '红冲人',
+    reverse_reason  varchar(255)  default null            comment '红冲说明',
+    reverse_type    varchar(16)   default null            comment 'MISTAKE 纠正错误 / RETURN 客户退货',
     del_flag        char(1)       default '0'             comment '删除标志（0存在 1删除）',
     create_dept     bigint(20)    default null            comment '创建部门',
     create_by       bigint(20)    default null            comment '创建者',
@@ -247,8 +255,8 @@ create table ai_audit_log (
     dept_id         bigint(20)    default null            comment '用户部门',
     question        text                                  comment '原始问题',
     rewritten_query text                                  comment '改写后的查询',
-    intent          varchar(32)   default null            comment '意图（doc_qa/data_query/action/chitchat）',
-    tool_name       varchar(64)   default null            comment '调用的工具名',
+    intent          varchar(255)   default null            comment '意图（doc_qa/data_query/action/chitchat）',
+    tool_name       varchar(255)   default null            comment '调用的工具名',
     tool_params     text                                  comment '工具入参（脱敏）',
     tool_result     text                                  comment '工具结果摘要',
     answer          text                                  comment '最终回答',

@@ -172,15 +172,15 @@ async def main() -> int:
     for month in ("2026-10", "2026-11"):
         r = await tools.get_kpi("purchase_amount", month, ctx=ctx)
         truth_sum = db.query(
-            "select coalesce(sum(total_amount),0) s from po_order "
-            "where status='1' and order_date >= %s and order_date < date_add(%s, interval 1 month)",
+            "select coalesce(sum(amount_base),0) s from po_order "
+            "where status='1' and del_flag='0' and order_date >= %s and order_date < date_add(%s, interval 1 month)",
             (month + "-01", month + "-01"))
         want = float(truth_sum[0]["s"]) if truth_sum else 0.0
         check(f"purchase_amount {month} 与库一致", abs(float(r["value"]) - want) < 0.01,
               f"-> 工具 {r['value']} / 库内 {want:.2f}")
 
     all_amt = await tools.get_kpi("purchase_amount", "", ctx=ctx)
-    truth_all = db.query("select coalesce(sum(total_amount),0) s from po_order where status='1'")
+    truth_all = db.query("select coalesce(sum(amount_base),0) s from po_order where status='1' and del_flag='0'")
     want_all = float(truth_all[0]["s"]) if truth_all else 0.0
     check("purchase_amount 未指定期间=全部已审核", abs(float(all_amt["value"]) - want_all) < 0.01,
           f"-> 工具 {all_amt['value']} / 库内 {want_all:.2f}")

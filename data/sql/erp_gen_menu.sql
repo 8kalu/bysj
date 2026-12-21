@@ -31,14 +31,6 @@ insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component,
 values(2111723396536442882, '库存余额查询', 2111723396536442881, 1,  '#', '', 'N', 'Y', 'F', '0', '0', 'erp:stockBalance:query',        '#', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
-values(2111723396536442883, '库存余额新增', 2111723396536442881, 2,  '#', '', 'N', 'Y', 'F', '0', '0', 'erp:stockBalance:add',          '#', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
-
-insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
-values(2111723396536442884, '库存余额修改', 2111723396536442881, 3,  '#', '', 'N', 'Y', 'F', '0', '0', 'erp:stockBalance:edit',         '#', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
-
-insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
-values(2111723396536442885, '库存余额删除', 2111723396536442881, 4,  '#', '', 'N', 'Y', 'F', '0', '0', 'erp:stockBalance:remove',       '#', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
-insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
 values(2111723396536442886, '库存余额导出', 2111723396536442881, 5,  '#', '', 'N', 'Y', 'F', '0', '0', 'erp:stockBalance:export',       '#', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
 

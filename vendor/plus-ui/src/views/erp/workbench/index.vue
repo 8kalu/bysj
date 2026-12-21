@@ -194,11 +194,11 @@
               </el-table>
               <div v-if="g.block.summary?.currency && g.block.summary.currency !== 'CNY' && !g.block.confirmed" class="draft-rate">
                 <span class="tiny">汇率（确认前可改）</span>
-                <el-input-number v-model="g.block.rateInput" :min="0.0001" :precision="4" :step="0.01" size="small" controls-position="right" />
+                <el-input-number v-model="g.block.rateInput" :disabled="g.block.confirming" :min="0.0001" :precision="4" :step="0.01" size="small" controls-position="right" />
                 <span v-if="g.block.summary?.lastRate" class="muted tiny">上次使用 {{ g.block.summary.lastRate }}</span>
               </div>
               <div class="draft-actions">
-                <el-button size="small" type="primary" :disabled="g.block.confirmed" @click="confirmDraft(g)">
+                <el-button size="small" type="primary" :loading="g.block.confirming" :disabled="g.block.confirmed" @click="confirmDraft(g)">
                   {{ g.block.confirmed ? '已确认' : '确认生成采购单' }}
                 </el-button>
                 <span class="muted tiny">令牌有效期 {{ Math.round((g.block.expiresIn || 0) / 60) }} 分钟</span>
@@ -218,7 +218,7 @@
 import { getToken } from '@/utils/auth';
 import { getDashboard } from '@/api/erp/dashboard';
 
-const AGENT_BASE = 'http://127.0.0.1:8000';
+const AGENT_BASE = '/erp-assistant';
 
 const TABS = [
   { key: 'todo', label: '待办' },
@@ -377,7 +377,7 @@ function handleEvent(ev: any, reply: any) {
   } else if (ev.type === 'step_start') {
     reply.steps.push({ label: ev.tool, status: 'running' });
   } else if (ev.type === 'step_end') {
-    const s = [...reply.steps].reverse().find((x: any) => x.label === ev.tool && x.status === 'running');
+    const s = reply.steps.findLast((x: any) => x.label === ev.tool && x.status === 'running');
     if (s) {
       s.status = ev.status;
       s.ms = ev.ms;
@@ -444,6 +444,8 @@ const toggleGroup = (g: any) => (g.collapsed = !g.collapsed);
 const removeGroup = (g: any) => (groups.value = groups.value.filter((x) => x.id !== g.id));
 
 async function confirmDraft(g: any) {
+  if (g.block.confirming || g.block.confirmed) return;
+  g.block.confirming = true;
   try {
     const resp = await fetch(`${AGENT_BASE}/draft/confirm`, {
       method: 'POST',
@@ -462,6 +464,8 @@ async function confirmDraft(g: any) {
     messages.value.push({ role: 'assistant', text: `采购订单已创建，单号 ID ${body.orderId}（草稿状态）` });
   } catch (e: any) {
     proxy?.$modal.msgError(e.message);
+  } finally {
+    g.block.confirming = false;
   }
 }
 

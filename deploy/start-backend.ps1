@@ -4,8 +4,12 @@
 
 $ErrorActionPreference = 'Stop'
 
-$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
-$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+if ($env:JAVA_HOME) {
+    $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+}
+if (-not $env:ERP_JWT_SECRET) {
+    throw '请先设置 ERP_JWT_SECRET，助理使用同一个值。'
+}
 
 $root = Split-Path -Parent $PSScriptRoot
 $repo = Join-Path $root 'vendor\RuoYi-Vue-Plus'
@@ -14,7 +18,8 @@ $jar = Join-Path $repo 'ruoyi-admin\target\ruoyi-admin.jar'
 if (-not (Test-Path $jar)) {
     Write-Host "首次运行，开始打包（约 30 秒）..." -ForegroundColor Yellow
     Push-Location $repo
-    & .\mvnw.cmd -B package -DskipTests
+    & .\mvnw.cmd -B -pl ruoyi-admin -am package -DskipTests
+    if ($LASTEXITCODE -ne 0) { throw "后端打包失败" }
     Pop-Location
 }
 
@@ -23,4 +28,4 @@ Write-Host "  - api-decrypt 关闭（否则 /auth/login 需加密报文）" -For
 Write-Host "  - captcha 关闭（本地联调）" -ForegroundColor DarkGray
 
 Set-Location $repo
-java -jar $jar --api-decrypt.enabled=false --captcha.enable=false
+java -jar $jar --server.address=127.0.0.1 --api-decrypt.enabled=false --captcha.enable=false

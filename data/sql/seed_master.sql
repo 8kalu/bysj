@@ -1,23 +1,8 @@
--- =============================================================
--- ERP 种子数据（可重复执行）
--- 依赖：erp_schema.sql 已导入
--- 执行：mysql -uroot --default-character-set=utf8mb4 ry-vue -e "source seed_master.sql"
--- =============================================================
-
+-- ERP 演示样本，仅由新库初始化的 --demo 模式导入。
+-- 样本使用固定 ID。已有库请使用 deploy/init_db.py --upgrade。
 USE `ry-erp`;
+START TRANSACTION;
 
--- -------------------------------------------------------------
--- 0. 清空业务数据（仅业务表，不动 sys_*）
--- -------------------------------------------------------------
-DELETE FROM inv_stock_log;
-DELETE FROM inv_stock;
-DELETE FROM po_receipt_item;
-DELETE FROM po_receipt;
-DELETE FROM po_order_item;
-DELETE FROM po_order;
-DELETE FROM md_item;
-DELETE FROM md_supplier;
-DELETE FROM md_warehouse;
 
 -- -------------------------------------------------------------
 -- 1. 物料 200 条（ID 1000001 ~ 1000200）
@@ -135,3 +120,5 @@ SELECT COUNT(*) AS mismatch_cnt FROM (
     ) l ON l.item_id = s.item_id AND l.warehouse_id = s.warehouse_id AND l.batch_no = s.batch_no
     WHERE s.qty <> IFNULL(l.total, 0)
 ) t;
+
+COMMIT;

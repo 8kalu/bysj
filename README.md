@@ -10,7 +10,7 @@
 一套自己长期使用的**跨境 ERP**，外加挂在它上面的**业务员智能工作台**。
 同时也是本科毕业设计《基于 RAG 与大语言模型的 ERP 智能助理设计与实现》的工程实现。
 
-- **ERP 部分**：采购 → 入库 → 库存 → （Sprint 1 补销售与出库），Java / RuoYi-Vue-Plus 6.X
+- **ERP 部分**：采购、入库、销售、出库、库存、调拨与对账，Java / RuoYi-Vue-Plus 6.X
 - **智能部分**：文档 RAG + 业务数据查询 + 受控操作，Python / FastAPI / DeepSeek
 
 定位：**单据流完整、库存算得准、能算清一单赚多少钱**的轻 ERP，不做工厂那套（MRP/总账/平台 API 对接）。
@@ -20,12 +20,11 @@
 ## 目录
 
 ```
-erp-ai/
+bysj/
 ├── PROGRESS.md                ★ 进度总账（先看这个）
 ├── vendor/
 │   ├── RuoYi-Vue-Plus/        后端基座（6.X 分支，JDK 21 / Spring Boot 4.1.1）
-│   ├── plus-ui/               前端（6.X-Vue）
-│   └── pi-coding-agent/       参考用，未二开
+│   └── plus-ui/               前端（6.X-Vue）
 ├── assistant/                 智能助理服务（Python FastAPI）
 ├── data/
 │   ├── schema/                erp_schema.sql / kb_schema.sql
@@ -40,32 +39,21 @@ erp-ai/
 
 ## 快速启动
 
-```powershell
-.\deploy\start-redis.ps1        # 1) Redis 6379
-.\deploy\start-backend.ps1      # 2) 后端 8080
-.\deploy\start-frontend.ps1     # 3) 前端 80
-cd assistant; .\run.ps1         # 4) 助理 8000（可选）
-```
+首次安装依次准备 MySQL 8、Redis、JDK 21、Node.js 24、pnpm 11 和 Python 3.12。数据库连接与签名参数见 [环境搭建](docs/01-环境搭建.md)。
 
-| 入口 | 地址 | 账号 |
-|---|---|---|
-| 管理界面（开发） | http://localhost | `admin` / `admin123` |
-| **管理界面（实测，推荐）** | **http://127.0.0.1:8081** | 同上 |
-| 后端接口 | http://127.0.0.1:8080 | 同上 |
-| 助理 Swagger | http://127.0.0.1:8000/docs | 传 RuoYi token |
+1. 在仓库根目录安装 `assistant/requirements.txt`，执行 `python deploy/init_db.py --demo` 创建演示库。已有发布版数据库执行 `python deploy/init_db.py --upgrade`。
+2. 在 `vendor/RuoYi-Vue-Plus` 运行 `sh mvnw -pl ruoyi-admin -am package -DskipTests`。本地演示用 `java -jar ruoyi-admin/target/ruoyi-admin.jar --server.address=127.0.0.1 --api-decrypt.enabled=false --captcha.enable=false`。
+3. 在 `vendor/plus-ui` 复制 `.env.example` 为 `.env`，执行 `pnpm install --frozen-lockfile` 和 `pnpm build:prod`。回到仓库根目录执行 `python scripts/serve_dist.py`，在本机打开 `http://127.0.0.1:8081`。
+4. 从 `assistant` 启动助理 `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`。填入后端使用的同一套数据库、Redis 和签名参数。未配置模型 Key 时使用模拟回答。
 
-> **实测请走 8081**（生产包 + 反代）：Vite dev 首屏要拉 105 个模块 / 23.8 MB，
-> 生产包只有 1 个 JS 请求 / 429 KB(gzip)，差几十倍。
-> 启动：`python scripts\serve_dist.py`（需先 `pnpm build:prod`）。
-
-数据库 `ry-erp`（`ruoyi` / `ruoyi123`），老库 `ry-vue` 保留未动。
+Windows 可用 `mvnw.cmd`，也可以通过 [后端启动脚本](deploy/start-backend.ps1) 和 [助理启动脚本](assistant/run.ps1) 启动。演示库登录和升级细节见 [环境搭建](docs/01-环境搭建.md)。
 
 ---
 
 ## 已实现（一句话版）
 
 - 10 张业务表 + 采购单据链 + 库存流水与对账 + 三个核心事务 + 行级数据权限
-- 4 套代码生成 CRUD 页面 + 手写采购订单主子表页面
+- 主数据维护、业务单据和只读库存余额页面
 - 知识库 ngram 全文检索 + 8 个 Agent 工具 + 草稿确认闭环 + 审计
 
 细节与验证方式见 [PROGRESS.md](PROGRESS.md) §3。
@@ -96,11 +84,7 @@ python scripts\assistant_workbench_test.py                 # 工作台闭环 38 
 python scripts\assistant_workbench_test.py --with-regression  # 同上 + 13 组回归，共 51 项
 ```
 
-> 前端产物已更新到真实 `vendor/plus-ui/dist/`（8081 可见「取消生成」），
-> 旧产物备份在 `vendor/plus-ui/dist-backup-20261111/`。
-
-> 助理侧脚本必须用项目 Python **3.12**（`assistant/libs` 是 cp312），并设置
-> `PYTHONPATH=assistant\libs;assistant`；`assistant_guard_test.py` 前置需要两个助理实例：
+> 助理侧脚本使用已安装依赖的 Python **3.12**；`assistant_guard_test.py` 前置需要两个助理实例：
 > 8000 用 `ENABLE_DEBUG_TOOLS=1` 启动、8001 用默认配置（验证调试端点默认关闭）。
 >
 > 本机有 HTTP 代理时，验收脚本要绕开：
@@ -114,7 +98,7 @@ cd vendor\RuoYi-Vue-Plus
 .\mvnw.cmd -pl ruoyi-modules/ruoyi-erp test
 
 cd ..\plus-ui
-pnpm exec vitest run src\utils\__tests__\erpPaste.test.ts   # 批量粘贴解析 11 项
+pnpm exec vitest run src\utils\__tests__\erpPaste.test.ts   # 批量粘贴解析
 ```
 
 ---
@@ -127,7 +111,7 @@ pnpm exec vitest run src\utils\__tests__\erpPaste.test.ts   # 批量粘贴解析
 | [docs/落地差距清单.md](docs/落地差距清单.md) | **完整落地缺口台账（含完成状态，防重复开发）** |
 | [docs/01-环境搭建.md](docs/01-环境搭建.md) | 环境与启动（含实际生效配置） |
 | [docs/03-业务模块说明.md](docs/03-业务模块说明.md) | 表、状态机、事务、接口 |
-| [docs/04-代码生成与前端页面.md](docs/04-代码生成与前端页面.md) | 代码生成器用法、采购订单页面 |
+| [docs/04-代码生成与前端页面.md](docs/04-代码生成与前端页面.md) | 早期页面生成记录、采购订单页面 |
 | [docs/05-权限与测试.md](docs/05-权限与测试.md) | 数据权限、单测、并发 |
 | [docs/06-智能助理骨架与交接单.md](docs/06-智能助理骨架与交接单.md) | 助理现状 + 设计交接单 |
 | [docs/RAG评测基线-2026-11-11.md](docs/RAG评测基线-2026-11-11.md) | **30 题评测集基线数字 + 相关性闸门实测（hit@1 88.9%）** |
@@ -149,5 +133,3 @@ pnpm exec vitest run src\utils\__tests__\erpPaste.test.ts   # 批量粘贴解析
 | 助理 | Python + FastAPI | AI 生态在 Python；与 Java 通过 HTTP + token 透传解耦 |
 | 检索 | MySQL 8 ngram | 零额外基础设施，中文可用；接口已抽象，可换向量实现 |
 | 模型 | DeepSeek API | 便宜、中文好；无 Key 时走 mock 模式 |
-
-> GitHub 在本机不可达，仓库全部走 Gitee。回退方案：`git checkout v5.6.2` + 前端切 `5.X`。

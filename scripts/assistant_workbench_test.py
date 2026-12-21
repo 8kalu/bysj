@@ -267,7 +267,7 @@ def ac_redis_draft(admin: str) -> None:
 
     check("AC-3 确认后 Redis 键删除", draft_store.get(token) is None)
     s3, _, b3 = agent_call(AGENT, "/draft/confirm", {"token": admin, "draftToken": token})
-    check("AC-3 二次确认被拒", s3 in (404, 410), f"http={s3} {str(b3)[:100]}")
+    check("AC-3 二次确认返回原订单", s3 == 200 and b3.get("orderId") == order_id, f"http={s3}")
 
 
 def ac_cross_user(admin: str, test: str) -> None:

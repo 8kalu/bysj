@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 import urllib.error
 import urllib.request
 
@@ -91,7 +92,28 @@ def check_reverse_permission(tokens: dict) -> bool:
     return ok
 
 
-def main() -> None:
+def check_summary(token: str, visible_ids: set) -> bool:
+    summary = call("GET", "/erp/dashboard/summary", None, token)
+    data = summary.get("data") or {}
+    recent_ids = {row["id"] for row in data.get("recentPo", [])}
+    recent_ok = summary.get("code") == 200 and recent_ids <= visible_ids
+    print(f"[{'OK ' if recent_ok else 'FAIL'}] 看板最近采购单遵循列表的数据范围")
+
+    approved = call("GET", "/erp/po/list?pageNum=1&pageSize=100&status=1", None, token)
+    approved_data = approved.get("data") or {}
+    rows = approved_data.get("rows", [])
+    amount = call("GET", "/erp/po/approved-amount", None, token)
+    amount_data = amount.get("data") or {}
+    amount_ok = (approved.get("code") == 200 and amount.get("code") == 200
+                 and int(amount_data.get("orderCount", -1)) == int(approved_data.get("total", -2)))
+    if amount_ok and len(rows) == int(approved_data["total"]):
+        expected = sum((Decimal(str(row["amountBase"])) for row in rows), Decimal(0))
+        amount_ok = Decimal(str(amount_data["amountBase"])) == expected
+    print(f"[{'OK ' if amount_ok else 'FAIL'}] 已审核采购金额遵循同一数据权限及本位币口径")
+    return recent_ok and amount_ok
+
+
+def main() -> int:
     tokens = {name: login(name) for name in USERS}
     for name, tok in tokens.items():
         print(f"[{'OK ' if tok else 'FAIL'}] 登录 {name}")
@@ -117,7 +139,10 @@ def main() -> None:
         print(f"{name:<7} 共 {len(rows):>3} 条   看得到: {hit}")
 
     print("\n--- 断言 ---")
-    ok = True
+    ok = all(tokens.values()) and len(created) == len(USERS)
+    for name, ids in visible.items():
+        print(f"       {name}")
+        ok &= check_summary(tokens[name], ids)
     if visible.get("admin"):
         missing = [k for k, v in created.items() if v not in visible["admin"]]
         print(f"[{'OK ' if not missing else 'FAIL'}] admin 应看到全部，缺失: {missing}")
@@ -145,7 +170,8 @@ def main() -> None:
     ok &= check_reverse_permission(tokens)
 
     print("\n结论:", "全部通过" if ok else "存在未通过项")
+    return int(not ok)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

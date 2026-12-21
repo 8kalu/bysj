@@ -11,8 +11,14 @@
 --      （超管 role_id=1761300000000000001 走 *:* ，无需写 sys_role_menu）
 USE `ry-erp`;
 
-DELETE FROM sys_role_menu WHERE menu_id IN (1900000000000000091, 1900000000000000092);
-DELETE FROM sys_menu WHERE menu_id IN (1900000000000000091, 1900000000000000092);
+-- 后续调拨模块复用了 91 / 92，只清理仍属于红冲的旧权限。
+DELETE rm FROM sys_role_menu rm
+JOIN sys_menu m ON m.menu_id = rm.menu_id
+WHERE m.menu_id IN (1900000000000000091, 1900000000000000092)
+  AND m.perms IN ('erp:receipt:reverse', 'erp:shipment:reverse');
+
+DELETE FROM sys_menu WHERE menu_id IN (1900000000000000091, 1900000000000000092)
+  AND perms IN ('erp:receipt:reverse', 'erp:shipment:reverse');
 
 INSERT IGNORE INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache,
                              menu_type, visible, status, perms, icon, create_dept, create_by, create_time, remark) VALUES

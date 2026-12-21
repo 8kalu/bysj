@@ -32,6 +32,8 @@ def _b64decode(part: str) -> bytes:
 
 def verify_signature(token: str) -> dict | None:
     """校验签名并返回 payload；失败返回 None（不抛异常，便于统一 401）。"""
+    if not config.ERP_JWT_SECRET:
+        return None
     parts = (token or "").split(".")
     if len(parts) != 3:
         return None

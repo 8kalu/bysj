@@ -32,10 +32,10 @@ public class ErpDashboardVo implements Serializable {
     /** 待过账出库单 */
     private Long shipmentDraft = 0L;
 
-    /** 本月采购金额 */
+    /** 本月采购金额（CNY） */
     private BigDecimal poMonthAmount = BigDecimal.ZERO;
 
-    /** 本月销售金额 */
+    /** 本月销售金额（CNY） */
     private BigDecimal soMonthAmount = BigDecimal.ZERO;
 
     /** 超期未收满明细行数 */
@@ -48,8 +48,8 @@ public class ErpDashboardVo implements Serializable {
     private BigDecimal stockAmount = BigDecimal.ZERO;
 
     /** 最近采购单 */
-    private List<Map<String, Object>> recentPo;
+    private List<Map<String, Object>> recentPo = List.of();
 
     /** 最近销售单 */
-    private List<Map<String, Object>> recentSo;
+    private List<Map<String, Object>> recentSo = List.of();
 }

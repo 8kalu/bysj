@@ -7,6 +7,7 @@ import org.dromara.erp.service.ErpExportService;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.core.domain.R;
@@ -17,10 +18,14 @@ import org.dromara.common.web.core.BaseController;
 import org.dromara.erp.domain.PoOrder;
 import org.dromara.erp.domain.PoOrderItem;
 import org.dromara.erp.domain.bo.PoOrderSaveBo;
+import org.dromara.erp.domain.vo.PoConfirmationVo;
+import org.dromara.erp.domain.vo.PurchaseAmountVo;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.dromara.erp.service.PurchaseOrderService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.YearMonth;
 import java.util.List;
 
 /**
@@ -51,6 +56,16 @@ public class PurchaseOrderController extends BaseController {
     }
 
     /**
+     * 已审核采购金额，按下单月汇总本位币。
+     */
+    @SaCheckPermission("erp:po:list")
+    @GetMapping("/approved-amount")
+    public R<PurchaseAmountVo> approvedAmount(
+        @RequestParam(required = false) @DateTimeFormat(pattern = "uuuu-MM") YearMonth period) {
+        return R.ok(purchaseOrderService.approvedAmount(period));
+    }
+
+    /**
      * 订单明细
      */
     @SaCheckPermission("erp:po:query")
@@ -65,8 +80,16 @@ public class PurchaseOrderController extends BaseController {
     @SaCheckPermission("erp:po:add")
     @Log(title = "采购订单", businessType = BusinessType.INSERT)
     @PostMapping
-    public R<Long> add(@Validated @RequestBody PoOrderSaveBo bo) {
-        return R.ok(purchaseOrderService.create(bo));
+    public R<Long> add(@Validated @RequestBody PoOrderSaveBo bo,
+                       @RequestHeader(name = "Idempotency-Key", required = false)
+                       @Pattern(regexp = "[a-f0-9]{64}") String requestId) {
+        return R.ok(purchaseOrderService.create(bo, requestId));
+    }
+
+    @SaCheckPermission("erp:po:add")
+    @GetMapping("/confirmations/{requestId}")
+    public R<PoConfirmationVo> confirmation(@PathVariable @Pattern(regexp = "[a-f0-9]{64}") String requestId) {
+        return R.ok(purchaseOrderService.findConfirmation(requestId));
     }
 
     /**

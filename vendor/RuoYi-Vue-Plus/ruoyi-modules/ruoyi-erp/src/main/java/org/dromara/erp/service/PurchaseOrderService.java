@@ -1,5 +1,6 @@
 package org.dromara.erp.service;
 
+import cn.hutool.crypto.SecureUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -7,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.mybatis.annotation.DataColumn;
 import org.dromara.common.mybatis.annotation.DataPermission;
 import org.dromara.common.mybatis.core.page.PageQuery;
@@ -18,8 +20,11 @@ import org.dromara.erp.domain.PoOrderItem;
 import org.dromara.erp.domain.bo.PoOrderItemBo;
 import org.dromara.erp.domain.bo.PoOrderSaveBo;
 import org.dromara.erp.domain.enums.PoStatus;
+import org.dromara.erp.domain.vo.PoConfirmationVo;
+import org.dromara.erp.domain.vo.PurchaseAmountVo;
 import org.dromara.erp.mapper.MdItemMapper;
 import org.dromara.erp.mapper.MdSupplierMapper;
+import org.dromara.erp.mapper.PoCreateRequestMapper;
 import org.dromara.erp.mapper.PoOrderItemMapper;
 import org.dromara.erp.mapper.PoOrderMapper;
 import org.dromara.erp.mapper.PoReceiptMapper;
@@ -28,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.YearMonth;
 import java.util.Date;
 import java.util.List;
 
@@ -48,12 +54,42 @@ public class PurchaseOrderService {
     private final MdSupplierMapper supplierMapper;
     private final MdItemMapper mdItemMapper;
     private final ErpNoGenerator noGenerator;
+    private final PoCreateRequestMapper createRequestMapper;
 
     /**
      * 创建采购订单（草稿）。
      */
     @Transactional(rollbackFor = Exception.class)
     public Long create(PoOrderSaveBo bo) {
+        return insertOrder(bo);
+    }
+
+    /** 接受有请求号的建单，同时兼容原有不传请求号的调用。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Long create(PoOrderSaveBo bo, String requestId) {
+        if (requestId == null) {
+            return insertOrder(bo);
+        }
+        Long userId = LoginHelper.getUserId();
+        String payloadHash = SecureUtil.sha256(JsonUtils.toJsonString(bo));
+        createRequestMapper.reserve(requestId, userId, payloadHash);
+        PoCreateRequestMapper.RequestEntry request = createRequestMapper.findForUpdate(requestId);
+        if (!userId.equals(request.userId()) || !payloadHash.equals(request.payloadHash())) {
+            throw new ServiceException("该建单请求号已使用，提交人或订单内容不同", 409);
+        }
+        if (request.orderId() != null) {
+            return request.orderId();
+        }
+        Long orderId = insertOrder(bo);
+        createRequestMapper.complete(requestId, orderId);
+        return orderId;
+    }
+
+    public PoConfirmationVo findConfirmation(String requestId) {
+        return createRequestMapper.findConfirmation(requestId, LoginHelper.getUserId());
+    }
+
+    private Long insertOrder(PoOrderSaveBo bo) {
         MdSupplier supplier = supplierMapper.selectById(bo.getSupplierId());
         if (supplier == null) {
             throw new ServiceException("供应商不存在");
@@ -203,6 +239,13 @@ public class PurchaseOrderService {
         lqw.orderByDesc(PoOrder::getCreateTime);
         Page<PoOrder> page = orderMapper.selectPage(pageQuery.build(), lqw);
         return PageResult.build(page.getRecords(), page.getTotal());
+    }
+
+    public PurchaseAmountVo approvedAmount(YearMonth period) {
+        if (period == null) {
+            return orderMapper.approvedAmount(null, null);
+        }
+        return orderMapper.approvedAmount(period.atDay(1), period.plusMonths(1).atDay(1));
     }
 
     /**

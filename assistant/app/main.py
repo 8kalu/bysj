@@ -15,9 +15,12 @@ M2-06：所有带 token 的入口统一走 auth.verify_token（HS256 验签 + ER
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import logging
 import time
 import uuid
+from decimal import Decimal, ROUND_HALF_UP
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -27,6 +30,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import agent, audit, auth, config, db, draft_store, tools
 from .tools import ToolContext
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="ERP 智能助理", version="0.1.0")
 
@@ -64,9 +69,9 @@ class ConfirmRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     token: str
-    draft_token: str = Field(alias="draftToken")
+    draft_token: str = Field(alias="draftToken", max_length=128)
     # 确认前可人工改一次汇率；不传则用草稿里的值
-    exchange_rate: float | None = Field(None, alias="exchangeRate")
+    exchange_rate: Decimal | None = Field(None, alias="exchangeRate")
 
 
 class ToolCallRequest(BaseModel):
@@ -294,24 +299,23 @@ async def cancel_run(req: CancelRequest) -> dict:
 async def confirm(req: ConfirmRequest) -> dict:
     payload = await require_user(req.token)
     user_id = auth.user_id(payload)
+    request_id = hashlib.sha256(f"erp:po:draft:{req.draft_token}".encode()).hexdigest()
+    headers = {"Authorization": f"Bearer {req.token}", "clientid": config.ERP_CLIENT_ID}
 
-    # M3-01：草稿来自 Redis；存储不可用必须 503，不能当成「草稿不存在」静默吞掉
+    # Redis 草稿只用于初次落库。清理后仍可查询 ERP 持久化的确认结果。
     try:
         draft = tools.take_draft(req.draft_token)
-    except tools.ToolError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except tools.ToolError:
+        return await _confirmed_order(request_id, headers, req.exchange_rate, missing_status=503)
     if not draft:
-        raise HTTPException(status_code=404, detail="草稿不存在或已过期")
+        return await _confirmed_order(request_id, headers, req.exchange_rate)
     if draft.get("expires_in") and time.time() - draft["created_at"] > draft["expires_in"]:
-        tools.drop_draft(req.draft_token)
-        raise HTTPException(status_code=410, detail="草稿已过期，请重新生成")
+        return await _confirmed_order(request_id, headers, req.exchange_rate, missing_status=410)
 
-    # 归属校验：别人的草稿不能用我的 token 确认；不匹配时不消费草稿
     owner = draft.get("userId")
-    if owner is not None and owner != user_id and not auth.is_admin(payload):
+    if owner != user_id and not auth.is_admin(payload):
         raise HTTPException(status_code=403, detail="草稿不属于当前用户，无法确认")
 
-    # 汇率：草稿自带，允许确认前人工改一次；与后端 ErpRateRule 同口径
     try:
         rate = tools.normalize_rate(draft.get("currency"),
                                     draft.get("exchangeRate") if req.exchange_rate is None
@@ -327,24 +331,51 @@ async def confirm(req: ConfirmRequest) -> dict:
         "exchangeRate": rate,
         "remark": "由智能助理生成（已人工确认）",
         "items": [
-            {"itemId": i["itemId"], "qty": i["qty"], "price": i["price"]}
+            {"itemId": i["itemId"], "qty": i["qty"], "price": i["price"], "expectDate": i.get("expectDate")}
             for i in draft["items"]
         ],
     }
-    headers = {"Authorization": f"Bearer {req.token}", "clientid": config.ERP_CLIENT_ID}
-    async with httpx.AsyncClient(base_url=config.ERP_BASE_URL, timeout=20,
-                                 trust_env=False) as client:
-        resp = await client.post("/erp/po", json=payload_erp, headers=headers)
-    body = resp.json()
-    if body.get("code") != 200:
-        raise HTTPException(status_code=400, detail=body.get("msg") or "落库失败")
-
+    order_id = await _confirmation_erp("POST", "/erp/po",
+                                        {**headers, "Idempotency-Key": request_id}, payload_erp)
     try:
         tools.drop_draft(req.draft_token)
-    except tools.ToolError as exc:
-        raise HTTPException(status_code=503, detail=f"订单已创建，但草稿清理失败：{exc}") from exc
-    return {"orderId": body.get("data"), "message": "采购订单已创建（草稿状态）",
-            "exchangeRate": rate}
+    except tools.ToolError:
+        logger.warning("订单已创建，草稿清理失败，草稿会自动过期")
+    return _confirmation_result(order_id, rate)
+
+
+async def _confirmation_erp(method: str, path: str, headers: dict, data: dict | None = None):
+    try:
+        async with httpx.AsyncClient(base_url=config.ERP_BASE_URL, timeout=20, trust_env=False) as client:
+            response = await client.request(method, path, json=data, headers=headers)
+        body = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="暂时无法取得确认结果，请重试同一草稿") from exc
+    if body.get("code") != 200:
+        code = body.get("code")
+        raise HTTPException(status_code=code if code in (401, 403, 409) else 400,
+                            detail=body.get("msg") or "落库失败")
+    return body.get("data")
+
+
+async def _confirmed_order(request_id: str, headers: dict, requested_rate: Decimal | None,
+                           missing_status: int = 404) -> dict:
+    result = await _confirmation_erp("GET", f"/erp/po/confirmations/{request_id}", headers)
+    if not result:
+        message = "草稿存储不可用，请稍后重试" if missing_status == 503 else "草稿不存在或已过期"
+        raise HTTPException(status_code=missing_status, detail=message)
+    rate = Decimal(str(result["exchangeRate"]))
+    if requested_rate is not None:
+        # 数据库使用 DECIMAL(18,6)。比较时采用与存储相同的精度。
+        if abs(requested_rate) >= Decimal("1e12") or requested_rate.quantize(
+            Decimal("0.000001"), rounding=ROUND_HALF_UP
+        ) != rate:
+            raise HTTPException(status_code=409, detail="订单已确认，不能通过重试更改汇率")
+    return _confirmation_result(result["orderId"], float(rate))
+
+
+def _confirmation_result(order_id, rate: float) -> dict:
+    return {"orderId": order_id, "message": "采购订单已创建（草稿状态）", "exchangeRate": rate}
 
 
 @app.get("/audit/{session_id}")

@@ -11,6 +11,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Awaitable, Callable
 
 import httpx
@@ -20,11 +21,6 @@ from . import config, draft_store, rag
 # 「全部/上个月」类指标要拉全量再算；500 在单用户数据量下够用。
 # 超出时 note 会写「只回传前 N/M 条」，不让调用方误以为是全量。
 _KPI_PAGE_SIZE = 500
-
-
-def _month_of(value: Any) -> str:
-    """取 YYYY-MM，兼容 date / datetime / 'YYYY-MM-DD…' 字符串。"""
-    return str(value or "")[:7]
 
 
 def _day_of(value: Any) -> str:
@@ -364,29 +360,17 @@ async def get_supplier_profile(keyword: str | None = None,
 
 
 async def get_kpi(metric: str, period: str = "", ctx: ToolContext | None = None) -> dict:
-    """指标走 ERP 接口聚合，天然遵守数据权限（不直连库裸算）。
-
-    M3-03 真机联调（2026-11-11）修了两处口径错：
-    1. `overdue_orders` 原先过滤 `status=2`（部分入库）——语义正好相反，「还没入库」其实是
-       `status=1` 已审核；而库里恰好没有 status=2 的单，于是**永远返回 0**，
-       答案看着精确实则空集（正确口径实测 4 单）。
-    2. `purchase_amount` 原先收 `period` 却**从不按它过滤**，只把 period 原样回显，
-       导致「上个月采购总额」答成全部已审核金额（真机 E4 与库内真值差 700 元）。
-    """
+    """业务指标走 ERP 接口，沿用当前用户的数据权限。"""
     assert ctx is not None
     if metric == "purchase_amount":
-        data = await _erp_get("/erp/po/list",
-                              {"pageNum": 1, "pageSize": _KPI_PAGE_SIZE, "status": "1"}, ctx)
-        rows = data.get("rows", [])
-        total = int(data.get("total") or 0)
-        matched = [r for r in rows if _month_of(r.get("orderDate")) == period] if period else rows
-        value = sum(float(r.get("totalAmount") or 0) for r in matched)
-        note = "仅统计已审核订单（status=1）"
-        note += f"；按 {period} 过滤 order_date" if period else "；未指定期间，统计全部已审核"
-        if total > len(rows):
-            note += f"；接口只回传前 {len(rows)}/{total} 条，金额可能偏低"
-        return {"metric": metric, "period": period, "value": round(value, 2),
-                "unit": "CNY", "sample": len(matched), "note": note}
+        period = period.strip()
+        data = await _erp_get("/erp/po/approved-amount", {"period": period or None}, ctx)
+        value = Decimal(str(data["amountBase"])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        note = "仅统计已审核待入库订单的人民币金额"
+        if period:
+            note += f"，下单日期在 {period}"
+        return {"metric": metric, "period": period, "value": float(value),
+                "unit": "CNY", "sample": int(data["orderCount"]), "note": note}
 
     if metric == "overdue_orders":
         data = await _erp_get("/erp/po/list",

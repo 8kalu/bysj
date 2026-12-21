@@ -23,6 +23,8 @@ export interface SupplierVO {
    * 邮箱
    */
   email: string;
+  address?: string;
+  taxNo?: string;
   /**
    * 供应商等级（A/B/C）
    */
@@ -74,6 +76,8 @@ export interface SupplierForm extends BaseEntity {
    * 邮箱
    */
   email?: string;
+  address?: string;
+  taxNo?: string;
   /**
    * 供应商等级（A/B/C）
    */

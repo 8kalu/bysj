@@ -23,6 +23,8 @@ export interface CustomerVO {
    * 邮箱
    */
   email: string;
+  address?: string;
+  taxNo?: string;
   /**
    * 国家代码
    */
@@ -82,6 +84,8 @@ export interface CustomerForm extends BaseEntity {
    * 邮箱
    */
   email?: string;
+  address?: string;
+  taxNo?: string;
   /**
    * 国家代码
    */

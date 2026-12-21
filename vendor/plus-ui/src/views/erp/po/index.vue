@@ -59,13 +59,13 @@
         </el-table-column>
         <el-table-column label="操作" width="200" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="showDetail(row)">明细</el-button>
+            <el-button link type="primary" @click="showDetail(row as PoOrderVO)">明细</el-button>
             <el-button link type="primary" size="small" @click="openPrint(row)">打印</el-button>
             <el-button link type="primary" size="small" @click="handleExport">导出</el-button>
-            <el-button v-if="row.status === '0'" link type="success" v-hasPermi="['erp:po:audit']" @click="handleAudit(row)">
+            <el-button v-if="row.status === '0'" link type="success" v-hasPermi="['erp:po:audit']" @click="handleAudit(row as PoOrderVO)">
               审核
             </el-button>
-            <el-button v-if="row.status !== '4'" link type="warning" v-hasPermi="['erp:po:close']" @click="handleClose(row)">
+            <el-button v-if="row.status !== '4'" link type="warning" v-hasPermi="['erp:po:close']" @click="handleClose(row as PoOrderVO)">
               关闭
             </el-button>
           </template>
@@ -387,7 +387,7 @@ async function onSupplierChange(id: any) {
     const rows: any[] = res.data?.rows || [];
     const last = rows
       .filter((o) => Number(o.exchangeRate) > 1)
-      .sort((a, b) => String(b.orderDate || '').localeCompare(String(a.orderDate || '')))[0];
+      .toSorted((a, b) => String(b.orderDate || '').localeCompare(String(a.orderDate || '')))[0];
     if (last) form.exchangeRate = Number(last.exchangeRate);
   } catch {
     // 取不到历史值则保持手填，不阻断录单

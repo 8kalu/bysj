@@ -101,7 +101,7 @@ def expected_truth(spec: dict) -> dict | None:
                 if period == "prev_month":
                     year, month = (year - 1, 12) if month == 1 else (year, month - 1)
                 period = f"{year:04d}-{month:02d}"
-            sql = "select coalesce(sum(total_amount),0) s, count(*) n from po_order where status='1'"
+            sql = "select coalesce(sum(amount_base),0) s, count(*) n from po_order where status='1' and del_flag='0'"
             params: tuple = ()
             if period:
                 sql += " and order_date >= %s and order_date < date_add(%s, interval 1 month)"

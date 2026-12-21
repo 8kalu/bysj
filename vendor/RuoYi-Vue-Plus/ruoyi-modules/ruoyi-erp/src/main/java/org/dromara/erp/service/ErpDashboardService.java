@@ -1,7 +1,11 @@
 package org.dromara.erp.service;
 
+import cn.dev33.satoken.stp.StpUtil;
 import lombok.RequiredArgsConstructor;
+import org.dromara.common.mybatis.core.domain.DataPermissionAccess;
+import org.dromara.common.mybatis.helper.DataPermissionHelper;
 import org.dromara.erp.domain.vo.ErpDashboardVo;
+import org.dromara.erp.domain.vo.StockAlertVo;
 import org.dromara.erp.mapper.ErpDashboardMapper;
 import org.springframework.stereotype.Service;
 
@@ -9,6 +13,7 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 首页看板服务
@@ -24,24 +29,44 @@ public class ErpDashboardService {
     public ErpDashboardVo summary() {
         ErpDashboardVo vo = new ErpDashboardVo();
 
-        vo.setPoStatus(toStatusMap(dashboardMapper.poStatusCount()));
-        vo.setSoStatus(toStatusMap(dashboardMapper.soStatusCount()));
-
-        vo.setReceiptDraft(orZero(dashboardMapper.receiptDraft()));
-        vo.setShipmentDraft(orZero(dashboardMapper.shipmentDraft()));
-        vo.setPoMonthAmount(orZero(dashboardMapper.poMonthAmount()));
-        vo.setSoMonthAmount(orZero(dashboardMapper.soMonthAmount()));
-        vo.setOverdueReceiptLines(orZero(dashboardMapper.overdueReceiptLines()));
-        vo.setStockAlertCount(orZero(dashboardMapper.stockAlertCount()));
-        vo.setStockAmount(orZero(dashboardMapper.stockAmount()));
-        vo.setRecentPo(dashboardMapper.recentPo());
-        vo.setRecentSo(dashboardMapper.recentSo());
+        vo.setPoStatus(toStatusMap(List.of()));
+        vo.setSoStatus(toStatusMap(List.of()));
+        withListPermission("erp:po:list", () -> {
+            vo.setPoStatus(toStatusMap(dashboardMapper.poStatusCount()));
+            vo.setPoMonthAmount(orZero(dashboardMapper.poMonthAmount()));
+            vo.setOverdueReceiptLines(orZero(dashboardMapper.overdueReceiptLines()));
+            vo.setRecentPo(dashboardMapper.recentPo());
+        });
+        withListPermission("erp:so:list", () -> {
+            vo.setSoStatus(toStatusMap(dashboardMapper.soStatusCount()));
+            vo.setSoMonthAmount(orZero(dashboardMapper.soMonthAmount()));
+            vo.setRecentSo(dashboardMapper.recentSo());
+        });
+        withListPermission("erp:receipt:list", () -> vo.setReceiptDraft(orZero(dashboardMapper.receiptDraft())));
+        withListPermission("erp:shipment:list", () -> vo.setShipmentDraft(orZero(dashboardMapper.shipmentDraft())));
+        if (StpUtil.hasPermission("erp:stock:list")) {
+            vo.setStockAlertCount(orZero(dashboardMapper.stockAlertCount()));
+            vo.setStockAmount(orZero(dashboardMapper.stockAmount()));
+        }
         return vo;
     }
 
-    /** 库存预警明细（看板点进去看具体是哪些物料） */
-    public List<org.dromara.erp.domain.vo.StockAlertVo> stockAlerts() {
+    public List<StockAlertVo> stockAlerts() {
         return dashboardMapper.stockAlerts();
+    }
+
+    /** 在同一个看板请求中按各列表接口的授权角色计算行级数据范围。 */
+    private static void withListPermission(String permission, Runnable load) {
+        if (!StpUtil.hasPermission(permission)) {
+            return;
+        }
+        DataPermissionAccess previous = DataPermissionHelper.getAccess();
+        DataPermissionHelper.setAccess(new DataPermissionAccess(Set.of(permission), Set.of()));
+        try {
+            load.run();
+        } finally {
+            DataPermissionHelper.setAccess(previous);
+        }
     }
 
     /** 把 [{status, cnt}] 摊平成 {status: cnt}，缺省状态补 0，前端不用判空 */
