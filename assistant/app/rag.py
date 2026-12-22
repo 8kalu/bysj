@@ -27,6 +27,7 @@ class Hit:
     snippet: str
     matched_terms: int = 0
     confidence: str = "strong"
+    doc_type: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -63,7 +64,8 @@ def _matched_terms(terms: set[str], text: str) -> int:
 
 
 class Retriever(Protocol):
-    def search(self, query: str, top_k: int = 5) -> list[Hit]: ...
+    def search(self, query: str, top_k: int | None = None, *, doc_type: str | None = None,
+               doc_title: str | None = None) -> list[Hit]: ...
 
     def get_chunk(self, chunk_id: int) -> dict | None: ...
 
@@ -75,36 +77,40 @@ class MysqlNgramRetriever:
     不需要额外分词服务，也不需要向量库。
     """
 
+    _SCOPE = "(%s is null or d.doc_type = %s) and (%s is null or instr(d.title, %s) > 0)"
+
     _SEARCH_SQL = f"""
-        select c.id, c.doc_id, d.title as doc_title, c.clause_no, c.clause_path,
+        select c.id, c.doc_id, d.title as doc_title, d.doc_type, c.clause_no, c.clause_path,
                c.title, c.page_no, c.anchor, c.content,
                match(c.title, c.content) against (%s in natural language mode) as score
         from kb_chunk c
         join kb_doc d on d.id = c.doc_id
-        where {_ACTIVE_DOC} and match(c.title, c.content) against (%s in natural language mode)
+        where {_ACTIVE_DOC} and {_SCOPE} and match(c.title, c.content) against (%s in natural language mode)
         order by score desc, c.id
         limit %s
     """
 
     # 全文检索召回为空时的兜底（例如查询词太短被 ngram 忽略）
     _FALLBACK_SQL = f"""
-        select c.id, c.doc_id, d.title as doc_title, c.clause_no, c.clause_path,
+        select c.id, c.doc_id, d.title as doc_title, d.doc_type, c.clause_no, c.clause_path,
                c.title, c.page_no, c.anchor, c.content, 0.0 as score
         from kb_chunk c
         join kb_doc d on d.id = c.doc_id
-        where {_ACTIVE_DOC} and (instr(c.content, %s) > 0 or instr(c.title, %s) > 0)
+        where {_ACTIVE_DOC} and {_SCOPE} and (instr(c.content, %s) > 0 or instr(c.title, %s) > 0)
         order by c.id
         limit %s
     """
 
-    def search(self, query: str, top_k: int | None = None) -> list[Hit]:
+    def search(self, query: str, top_k: int | None = None, *, doc_type: str | None = None,
+               doc_title: str | None = None) -> list[Hit]:
         q = (query or "").strip()
         if not q:
             return []
         k = max(1, min(top_k or config.RAG_TOP_K, 20))
-        rows = db.query(self._SEARCH_SQL, (q, q, k))
+        scope = (doc_type, doc_type, doc_title, doc_title)
+        rows = db.query(self._SEARCH_SQL, (q, *scope, q, k))
         if not rows:
-            rows = db.query(self._FALLBACK_SQL, (q, q, k))
+            rows = db.query(self._FALLBACK_SQL, (*scope, q, q, k))
 
         terms = query_terms(q)
         # 查询本身词元太少（如两个字的短词）时无法要求「两个不同词元」，退化为要求全部命中
@@ -118,6 +124,7 @@ class MysqlNgramRetriever:
                 chunk_id=r["id"],
                 doc_id=r["doc_id"],
                 doc_title=r["doc_title"],
+                doc_type=r["doc_type"] or "",
                 clause_no=r["clause_no"] or "",
                 clause_path=r["clause_path"] or "",
                 title=r["title"] or "",
@@ -133,7 +140,7 @@ class MysqlNgramRetriever:
     def get_chunk(self, chunk_id: int) -> dict | None:
         rows = db.query(
             f"""
-            select c.id, c.doc_id, d.title as doc_title, d.doc_code,
+            select c.id, c.doc_id, d.title as doc_title, d.doc_code, d.doc_type,
                    c.clause_no, c.clause_path, c.title, c.page_no, c.anchor, c.content,
                    d.effective_date, d.expire_date
             from kb_chunk c join kb_doc d on d.id = c.doc_id

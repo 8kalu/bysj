@@ -25,7 +25,7 @@ def _text(value: str) -> str:
 
 def write(*, event_key: str, session_id: str, user_id: int, dept_id: int | None,
           question: str, intent: str, tool_trace: list[dict], blocks: list[dict], answer: str,
-          latency_ms: int, token_in: int, token_out: int) -> str:
+          latency_ms: int, token_in: int, token_out: int, memory: dict | None = None) -> str:
     tool_names = ",".join(dict.fromkeys(t["name"] for t in tool_trace))[:255] or None
     sources = dict.fromkeys(
         str(item["chunkId"]) for b in blocks if b["type"] in {"citation_list", "citation"}
@@ -38,6 +38,7 @@ def write(*, event_key: str, session_id: str, user_id: int, dept_id: int | None,
     result = json.dumps({
         "tools": [{"name": t["name"], "status": t["status"]} for t in tool_trace],
         "draftRequests": draft_requests,
+        "memory": memory or {},
     }, ensure_ascii=False)
     audit_id = int(time.time() * 1000) * 100000 + secrets.randbelow(100000)
     args = (audit_id, event_key, session_id, user_id, dept_id, _text(question),
@@ -88,6 +89,35 @@ def history(session_id: str, user_id: int) -> list[dict]:
             {"role": "assistant", "content": _text(row["answer"]), "auditId": str(row["id"])},
         ))
     return messages
+
+
+def memory(session_id: str, user_id: int) -> dict:
+    """只读取同一用户会话中由工具确认的对象，草稿汇率仅承接上一轮。"""
+    rows = db.query(
+        """
+        select tool_result
+        from ai_audit_log
+        where session_id = %s and user_id = %s and answer is not null and answer <> ''
+          and coalesce(intent, '') <> 'cancelled'
+        order by create_time desc, id desc limit %s
+        """,
+        (session_id, user_id, _HISTORY_TURNS),
+    )
+    current: dict = {}
+    for index, row in enumerate(rows):
+        try:
+            data = json.loads(row["tool_result"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        checked = data.get("memory") if isinstance(data, dict) else None
+        if not isinstance(checked, dict):
+            continue
+        for key in ("orderNumbers", "item", "supplier"):
+            if key in checked:
+                current.setdefault(key, checked[key])
+        if index == 0 and checked.get("pendingDraft"):
+            current["pendingDraft"] = checked["pendingDraft"]
+    return current
 
 
 def draft_is_audited(event_key: str, user_id: int, request_id: str) -> bool:

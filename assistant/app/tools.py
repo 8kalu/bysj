@@ -7,13 +7,15 @@
 """
 from __future__ import annotations
 
+import asyncio
 import math
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Awaitable, Callable
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -22,6 +24,10 @@ from . import config, draft_store, rag
 # 「全部/上个月」类指标要拉全量再算；500 在单用户数据量下够用。
 # 超出时 note 会写「只回传前 N/M 条」，不让调用方误以为是全量。
 _KPI_PAGE_SIZE = 500
+
+
+def business_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
 
 
 def _day_of(value: Any) -> str:
@@ -46,14 +52,6 @@ def _with_label(row: dict) -> dict:
     return {**row, "statusLabel": status_label(row.get("status"))}
 
 
-def _num(value: Any) -> float:
-    """ERP 的数量/金额是字符串（'663.0000'），统一转 float；None/空串按 0。"""
-    try:
-        return float(value or 0)
-    except (TypeError, ValueError):
-        return 0.0
-
-
 @dataclass
 class ToolContext:
     token: str
@@ -63,7 +61,11 @@ class ToolContext:
 
 
 class ToolError(Exception):
-    """工具执行失败，会作为可读信息回给模型，而不是 500。"""
+    """工具执行失败，返回可读的业务信息。"""
+
+
+class ExchangeRateRequired(ToolError):
+    """外币草稿等待用户提供汇率。"""
 
 
 # ---------------------------------------------------------------- ERP HTTP
@@ -109,11 +111,14 @@ async def _resolve_item(code_or_id: str | int, ctx: ToolContext) -> dict:
             return await _erp_one(f"/erp/item/{int(kw)}", ctx)
         except ToolError:
             pass  # 也可能是纯数字编码，继续走列表
-    data = await _erp_get("/erp/item/list", {"pageNum": 1, "pageSize": 1, "itemCode": kw}, ctx)
+    data = await _erp_get("/erp/item/list", {"pageNum": 1, "pageSize": 20, "itemCode": kw}, ctx)
     rows = data.get("rows") or []
-    if not rows:
-        raise ToolError(f"未找到物料 {kw}（已试主键 ID 与编码 ITMxxxx）")
-    return rows[0]
+    exact = [row for row in rows if str(row.get("itemCode") or "").casefold() == kw.casefold()]
+    if len(exact) == 1:
+        return exact[0]
+    if exact:
+        raise ToolError(f"多个物料匹配编码 {kw}，请提供物料 ID。")
+    raise ToolError(f"未找到物料 {kw}，请核对完整编码或物料 ID。")
 
 
 async def _resolve_supplier(keyword: str | int, ctx: ToolContext) -> dict:
@@ -127,12 +132,15 @@ async def _resolve_supplier(keyword: str | int, ctx: ToolContext) -> dict:
             return await _erp_one(f"/erp/supplier/{int(kw)}", ctx)
         except ToolError:
             pass
-    for field in ("supplierName", "supplierCode"):
-        data = await _erp_get("/erp/supplier/list", {"pageNum": 1, "pageSize": 1, field: kw}, ctx)
+    for field in ("supplierCode", "supplierName"):
+        data = await _erp_get("/erp/supplier/list", {"pageNum": 1, "pageSize": 20, field: kw}, ctx)
         rows = data.get("rows") or []
-        if rows:
-            return rows[0]
-    raise ToolError(f"未找到供应商 {kw}（已试主键 ID / 名称 / 编码 SUPxxx）")
+        exact = [row for row in rows if str(row.get(field) or "").casefold() == kw.casefold()]
+        if len(exact) == 1:
+            return exact[0]
+        if len(exact) > 1:
+            raise ToolError("发现同名供应商，请提供供应商 ID 或完整编码。")
+    raise ToolError(f"未找到供应商 {kw}，请核对完整名称、编码或 ID。")
 
 
 # ---------------------------------------------------------------- 汇率口径（M2-06）
@@ -152,7 +160,7 @@ def normalize_rate(currency, rate, last_rate=None) -> float:
         if not foreign:
             return 1.0
         hint = f"，上次汇率 {last_rate} 可供参考" if last_rate else ""
-        raise ToolError(f"供应商币种为 {currency}，请提供原币兑人民币汇率{hint}")
+        raise ExchangeRateRequired(f"供应商币种为 {currency}，请提供原币兑人民币汇率{hint}")
     try:
         value = Decimal(str(rate))
         if not value.is_finite() or value <= 0 or value >= Decimal("1e12"):
@@ -179,8 +187,10 @@ def draft_amounts(items: list[dict], rate: float) -> tuple[Decimal, Decimal]:
 
 # ---------------------------------------------------------------- 知识库
 
-async def search_docs(query: str, top_k: int = 5, ctx: ToolContext | None = None) -> dict:
-    hits = rag.retriever.search(query, top_k or config.RAG_TOP_K)
+async def search_docs(query: str, top_k: int = 5, ctx: ToolContext | None = None, *,
+                      doc_type: str | None = None, doc_title: str | None = None) -> dict:
+    hits = await asyncio.to_thread(rag.retriever.search, query, top_k or config.RAG_TOP_K,
+                                   doc_type=doc_type, doc_title=doc_title)
     confidence = rag.confidence_of(hits)
     payload = {
         "query": query,
@@ -198,7 +208,7 @@ async def search_docs(query: str, top_k: int = 5, ctx: ToolContext | None = None
 
 
 async def get_doc_snippet(chunk_id: int, ctx: ToolContext | None = None) -> dict:
-    row = rag.retriever.get_chunk(int(chunk_id))
+    row = await asyncio.to_thread(rag.retriever.get_chunk, int(chunk_id))
     if not row:
         raise ToolError(f"未找到条款块 {chunk_id}")
     return row
@@ -233,20 +243,25 @@ async def query_purchase_orders(status: str | None = None,
             "supplierId": supplier_id, "orderNo": order_no,
         }, ctx)
         all_rows = data.get("rows") or []
-        today = date.today().isoformat()
+        today = business_today().isoformat()
         # 空 expectDate 必须跳过：`"" < today` 恒为 True（与 get_kpi 同因）
         matched = [r for r in all_rows
                    if _day_of(r.get("expectDate")) and _day_of(r.get("expectDate")) < today]
         rows = [_with_label(r) for r in matched[:limit]]
+        scan_total = int(data.get("total") or 0)
+        scan_incomplete = scan_total > len(all_rows)
         return {
             "total": len(matched),
             "returned": len(rows),
-            "truncated": len(matched) > len(rows),
+            "supplierId": supplier_id,
+            "orderNoFilter": order_no,
+            "truncated": scan_incomplete or len(matched) > len(rows),
             "scanned": len(all_rows),
+            "scanTotal": scan_total,
+            "scanIncomplete": scan_incomplete,
+            "asOf": today,
             "rows": rows,
-            "note": ("已审核（status=1）且期望到货日早于今天、尚未入库；"
-                     + (f"共 {len(matched)} 单，只回传前 {len(rows)} 单，需完整清单请调大 page_size"
-                        if len(matched) > len(rows) else f"共 {len(matched)} 单，已全部回传")),
+            "note": "口径为期望到货日早于核对日的已审核待入库采购单。",
         }
 
     data = await _erp_get("/erp/po/list", {
@@ -259,6 +274,9 @@ async def query_purchase_orders(status: str | None = None,
     result = {
         "total": total,
         "returned": len(rows),
+        "status": status,
+        "supplierId": supplier_id,
+        "orderNoFilter": order_no,
         "truncated": truncated,
         "rows": rows,
     }
@@ -285,20 +303,16 @@ async def query_order_detail(order_no: str, ctx: ToolContext | None = None) -> d
     if not rows:
         raise ToolError(f"未找到订单 {order_no}")
 
-    exact = [r for r in rows if str(r.get("orderNo") or "").strip() == keyword]
-    order = _with_label(exact[0] if exact else rows[0])
+    exact = next((r for r in rows if str(r.get("orderNo") or "").strip().upper() == keyword.upper()), None)
+    if exact is None:
+        return {
+            "matchedBy": "fuzzy",
+            "candidates": [{"orderNo": row.get("orderNo")} for row in rows],
+            "note": f"当前输入 {keyword} 不一定对应候选中的订单，请给出完整单号。",
+        }
+    order = _with_label(exact)
     items = await _erp_get(f"/erp/po/{order['id']}/items", None, ctx) or []
-    result = {"order": order, "items": items, "matchedBy": "exact" if exact else "fuzzy"}
-    if not exact:
-        result["candidates"] = [
-            {"orderNo": r.get("orderNo"), "supplierId": r.get("supplierId"),
-             "totalAmount": r.get("totalAmount"), "statusLabel": status_label(r.get("status"))}
-            for r in rows
-        ]
-        result["note"] = (f"没有单号完全等于「{keyword}」的订单，下面是模糊匹配结果；"
-                          "返回的明细属于 candidates 里的第一张，**不一定是用户指的那张**。"
-                          "请把候选单号列给用户确认，或让用户给完整单号。")
-    return result
+    return {"order": order, "items": items, "matchedBy": "exact"}
 
 
 async def query_stock(item_code: str | None = None,
@@ -316,10 +330,17 @@ async def query_stock(item_code: str | None = None,
     同时给分仓汇总，模型不需要（也不应该）自己做算术。
     """
     assert ctx is not None
+    item = {}
     if item_id is None:
         if not item_code:
             raise ToolError("请提供物料 ID（如 1000001）或编码（如 ITM0001）")
-        item_id = (await _resolve_item(item_code, ctx))["id"]
+        item = await _resolve_item(item_code, ctx)
+        item_id = item["id"]
+    else:
+        try:
+            item = await _erp_one(f"/erp/item/{item_id}", ctx)
+        except ToolError:
+            pass  # 库存查询权限可独立于物料档案权限授予。
 
     page_size = 100
     data = await _erp_get("/erp/stock/list", {
@@ -328,29 +349,30 @@ async def query_stock(item_code: str | None = None,
     rows = data.get("rows") or []
     total = int(data.get("total") or 0)
 
-    qty_total = sum(_num(r.get("qty")) for r in rows)
-    locked_total = sum(_num(r.get("lockedQty")) for r in rows)
-    by_warehouse = [
-        {"warehouseId": r.get("warehouseId"),
-         "qty": round(_num(r.get("qty")), 4),
-         "lockedQty": round(_num(r.get("lockedQty")), 4),
-         "available": round(_num(r.get("qty")) - _num(r.get("lockedQty")), 4)}
-        for r in rows
-    ]
+    totals = {"qtyTotal": Decimal(0), "lockedTotal": Decimal(0), "availableTotal": Decimal(0)}
+    by_warehouse = []
+    for row in rows:
+        qty = Decimal(str(row.get("qty") or 0))
+        locked = Decimal(str(row.get("lockedQty") or 0))
+        available = qty - locked
+        totals["qtyTotal"] += qty
+        totals["lockedTotal"] += locked
+        totals["availableTotal"] += available
+        by_warehouse.append({
+            "warehouseId": row.get("warehouseId"), "qty": float(qty),
+            "lockedQty": float(locked), "available": float(available),
+        })
 
-    if not rows:
-        note = "该物料在库存表里没有记录（不是 0，是没入过库）；如需确认请查采购/入库单据。"
-    else:
-        note = ("availableTotal = qtyTotal − lockedTotal（账面 − 已锁定）；"
-                "rows 是多仓明细，合计已算好，不要自己再加一遍。")
-        if total > len(rows):
-            note += f" 接口共 {total} 行，只取到前 {len(rows)} 行，合计可能偏低。"
-
+    note = ("库存表没有符合条件的记录。" if not rows else
+            "availableTotal 为账面减去锁定量的可用量合计。请使用汇总值，不要自己再加。")
     return {
         "item_id": item_id,
-        "qtyTotal": round(qty_total, 4),
-        "lockedTotal": round(locked_total, 4),
-        "availableTotal": round(qty_total - locked_total, 4),
+        "itemCode": item.get("itemCode") or item_code,
+        "itemName": item.get("itemName"),
+        "warehouse_id": warehouse_id,
+        "unit": item.get("unit"),
+        **{key: float(value) for key, value in totals.items()},
+        "exactTotals": {key: format(value, "f") for key, value in totals.items()},
         "byWarehouse": by_warehouse,
         "returned": len(rows),
         "total": total,
@@ -373,8 +395,11 @@ async def get_supplier_profile(keyword: str | None = None,
         supplier = await _resolve_supplier(keyword, ctx)
     else:
         raise ToolError("请提供供应商 ID（如 3000001）或名称/编码（如 供应商001 / SUP001）")
-    orders = await _erp_get("/erp/po/list", {"pageNum": 1, "pageSize": 1, "supplierId": supplier["id"]}, ctx)
-    return {"supplier": supplier, "order_count": orders.get("total", 0)}
+    try:
+        orders = await _erp_get("/erp/po/list", {"pageNum": 1, "pageSize": 1, "supplierId": supplier["id"]}, ctx)
+    except ToolError:
+        orders = {}
+    return {"supplier": supplier, "order_count": orders.get("total")}
 
 
 async def get_kpi(metric: str, period: str = "", ctx: ToolContext | None = None) -> dict:
@@ -387,14 +412,14 @@ async def get_kpi(metric: str, period: str = "", ctx: ToolContext | None = None)
         note = "仅统计已审核待入库订单的人民币金额"
         if period:
             note += f"，下单日期在 {period}"
-        return {"metric": metric, "period": period, "value": float(value),
+        return {"metric": metric, "period": period, "value": float(value), "valueExact": format(value, "f"),
                 "unit": "CNY", "sample": int(data["orderCount"]), "note": note}
 
     if metric == "overdue_orders":
         data = await _erp_get("/erp/po/list",
                               {"pageNum": 1, "pageSize": _KPI_PAGE_SIZE, "status": "1"}, ctx)
         rows = data.get("rows", [])
-        today = date.today().isoformat()
+        today = business_today().isoformat()
         overdue = []
         for r in rows:
             expect = _day_of(r.get("expectDate"))
@@ -411,6 +436,7 @@ async def get_kpi(metric: str, period: str = "", ctx: ToolContext | None = None)
         return {"metric": metric, "period": period, "value": len(overdue),
                 "unit": "单",
                 "sample": len(rows),
+                "asOf": today,
                 "truncated": total > len(rows),
                 "orderNos": [r.get("orderNo") for r in overdue][:20],
                 "note": note}
@@ -451,12 +477,22 @@ async def create_po_draft(supplier_id: int,
     assert ctx is not None
     if not items:
         raise ToolError("明细不能为空")
+    dates = [("下单日期", order_date), ("期望到货日期", expect_date)]
+    dates.extend(("明细期望到货日期", line.get("expect_date")) for line in items)
+    for label, value in dates:
+        if value:
+            try:
+                parsed = date.fromisoformat(value)
+            except (ValueError, TypeError) as exc:
+                raise ToolError(f"{label}应为有效的 YYYY-MM-DD 日期。") from exc
+            if parsed.isoformat() != value:
+                raise ToolError(f"{label}应为有效的 YYYY-MM-DD 日期。")
 
     supplier = await _erp_one(f"/erp/supplier/{supplier_id}", ctx)
-    currency = supplier.get("currency") or BASE_CURRENCY
+    currency = supplier.get("currency")
+    if not currency:
+        raise ToolError("供应商档案没有登记结算币种，请补齐后生成草稿。")
     last_rate = await _last_rate(supplier_id, ctx)
-    rate = normalize_rate(currency, exchange_rate, last_rate)
-
     normalized = []
     for line in items:
         raw_item = line.get("item_id")
@@ -486,6 +522,7 @@ async def create_po_draft(supplier_id: int,
             "expectDate": line.get("expect_date") or expect_date,
         })
 
+    rate = normalize_rate(currency, exchange_rate, last_rate)
     amount, amount_base = draft_amounts(normalized, rate)
     token = uuid.uuid4().hex
     draft = {
@@ -498,7 +535,7 @@ async def create_po_draft(supplier_id: int,
         "exchangeRate": rate,
         "amountBase": float(amount_base),
         "lastRate": last_rate,
-        "orderDate": order_date or date.today().isoformat(),
+        "orderDate": order_date or business_today().isoformat(),
         "expectDate": expect_date,
         "items": normalized,
         "totalAmount": float(amount),

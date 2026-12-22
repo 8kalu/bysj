@@ -18,7 +18,7 @@ assistant/
     ├── db.py            MySQL 访问
     ├── rag.py           检索层（接口 + MySQL ngram 实现）
     ├── tools.py         8 个工具：JSON Schema + 实现
-    ├── llm.py           DeepSeek 客户端 + mock 模式
+    ├── llm.py           DeepSeek 只读工具参数提取
     ├── agent.py         Agent Loop + 产物块组装
     ├── audit.py         ai_audit_log 落库
     └── main.py          FastAPI 路由
@@ -32,7 +32,7 @@ assistant/
 ```powershell
 cd erp-ai\assistant
 # 依赖是 cp312，必须用项目 Python 3.12（run.ps1 里写死了路径）
-$env:DEEPSEEK_API_KEY = "sk-..."          # 不配则走 mock 模式
+$env:DEEPSEEK_API_KEY = "sk-..."          # 可选，开启模型辅助查询
 $env:ENABLE_DEBUG_TOOLS = "1"             # 仅本地联调需要 /debug/tool，默认关闭
 .\run.ps1
 ```
@@ -140,7 +140,7 @@ $env:ENABLE_DEBUG_TOOLS = "1"             # 仅本地联调需要 /debug/tool，
   模型据此作答就是编答案；而**绝对分数不可比**（实测库外题 3.9 分 > 合法题 2.13 分）。
 - 做法：查询切 2-gram（去虚词），统计命中块里出现的**不同词元数**，`< RAG_MIN_MATCH_TERMS`（默认 2）
   判 `confidence=weak`；`search_docs` 额外返回 `confidence` 与 `note`；**不丢弃 hits**（保召回）。
-- 提示词第 8 条要求模型在 weak/none 时只回答「没有相关规定」，不得把撞词条款当依据。
+- 工作台按文档范围检索，结合问题主题筛选条款并重新读取有效原文。弱匹配仅展示在候选卡片。
 - 评测：`scripts/eval/questions.jsonl` 30 题，`python scripts/eval_rag.py` 一条命令出数
   （hit@1 88.9% / recall@5 100% / MRR 0.935；库外 strong 误召回 0/5）。只测检索层，端到端待真实 Key。
 
@@ -184,17 +184,18 @@ python scripts\eval_grader_test.py     # 判分器自测 23 项（独立成数/�
 python scripts\eval_e2e.py --truth-only  # 只算 7 题真值，验判分基准能不能算出来
 ```
 
-**闸门**：服务端 `/health` 的 `llm` 不是 `deepseek` 就**拒绝运行并返回 1**。
-原因很实际——mock 只调 `search_docs`，这 7 题在 mock 下**必然全过**，不设闸门就是个永远绿的假门槛。
-自测脚本逻辑时用 `--allow-mock` 显式绕过（结果不可作为联调结论）。
+该脚本默认检查模型服务配置。当前的业务题由规则调用实际 ERP 工具，可以用 `--allow-mock` 验证无模型模式的业务结果。模型辅助识别自定义物料编码、供应商名称的效果应单独验证，`trace.modelUsed` 表示本轮是否请求模型。
 
 结果落 `scripts/eval/last_e2e.json`，含逐题工具链、延迟、token。
 
-## Mock 模式
+## 工作台取证与回答规则
 
-没有配置 `DEEPSEEK_API_KEY` 时，`llm.py` 会走一条固定链路（调 `search_docs`），
-用于验证「检索 → 产物块 → 审计」整条骨架。配置 Key 后自动切到真实模型。
-mock 也遵守闸门：`confidence=weak/none` 时只回「制度与合同里没有相关规定」，不会引用撞词条款。
+- 有明确单号、物料编码或业务指标时直接查 ERP。采购单列出原币金额、单据汇率和本位币金额。月度采购金额写明单据状态和下单期间，库存区分账面、锁定和可用量。数据不完整时会显示范围。
+- 制度和合同问题展示核对后的原文，并注明资料名、条款号和页码。跨文档问题分别取证。查不到直接依据时说明缺口，实时外汇行情无数据源时直接告知。
+- 仅在需要提取只读查询对象时调用配置好的模型。后端检查参数是否来自本轮问题，金额、库存和条款均由工具结果编排。未配置 Key 时，明确问法仍可通过 ERP 和知识库取证。
+- 外币草稿需要用户填写汇率，明细冲突或缺失时先补齐。生成草稿后由业务员核对确认。
+
+在 `assistant` 目录执行 `python -m unittest discover -s tests -v` 可检查参数约束、候选条款、金额精度和多轮承接。在演示库运行 `python scripts/assistant_phase4_test.py` 可验证接口和审计。
 
 ## 已知限制
 
@@ -208,6 +209,6 @@ mock 也遵守闸门：`confidence=weak/none` 时只回「制度与合同里没�
 
 ### 会话与确认
 
-客户端以 `sessionId` 延续对话，服务端读取当前用户最近六组已完成的问答。未引用的条款使用 `candidate_list`，最终引用的有效条款使用 `citation_list`。条款停用、删除或出有效期后，搜索和原文接口使用相同的过滤规则。
+客户端以 `sessionId` 延续对话。服务端从当前用户最近六轮已完成的审计读取已核对的单号、物料或供应商，追问时用当前权限重新取证。外币草稿的待补数据只承接上一轮。多张单据或模糊匹配需要补充完整单号。搜索和原文读取均按资料有效期过滤。
 
 流式对话完成且成功登记审计后，`done` 事件携带草稿。确认前调用预览接口可重新核对汇率与本位币金额。成功确认在 ERP 同一事务中写入采购单及审计关联，可用会话号查看处理结果。已有部署先执行 `python deploy/init_db.py --upgrade`。

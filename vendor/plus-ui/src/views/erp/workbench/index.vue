@@ -73,7 +73,7 @@
               <ul v-if="message.steps?.length" class="steps" aria-label="查询进度">
                 <li v-for="(step, i) in message.steps" :key="i">
                   <span :class="`step-${step.status}`"></span>{{ toolLabel(step.name) }}
-                  <small>{{ step.status === 'ok' ? '已完成' : step.status === 'error' ? '失败' : step.status === 'cancelled' ? '已停止' : '处理中' }}</small>
+                  <small>{{ stepStatuses[step.status] ?? '处理中' }}</small>
                 </li>
               </ul>
               <el-button v-if="message.auditId" class="message-audit" size="small" link type="primary" @click="openAudit">
@@ -206,6 +206,7 @@ const cancelling = ref(false);
 const activeRun = ref('');
 const connected = ref(false);
 const connectionLabel = ref('正在连接');
+const stepStatuses: Record<string, string> = { ok: '已完成', needs_input: '待补充', error: '失败', cancelled: '已停止' };
 const anchor = ref<Anchor>();
 const messages = ref<Message[]>([]);
 const artifacts = ref<Artifact[]>([]);
@@ -314,7 +315,7 @@ async function ask(text: string) {
         const completed = event.blocks.map((block) => ({ id: ++artifactSeq, block, open: block.type !== 'candidate_list' }));
         if (completed.length) artifacts.value = [...completed, ...artifacts.value].slice(0, 20);
         connected.value = true;
-        connectionLabel.value = event.trace.mock ? '模拟演示' : '模型在线';
+        connectionLabel.value = event.trace.modelUsed ? '模型辅助查询' : '取证回答';
         if (recordTab.value === 'audit') void loadAudit();
       } else if (event.type === 'error' || event.type === 'cancelled') {
         reply.content = event.message;
@@ -462,7 +463,7 @@ onMounted(async () => {
   const health = results[0];
   connected.value = health.status === 'fulfilled' && health.value.db.startsWith('ok');
   if (health.status === 'fulfilled' && connected.value) {
-    connectionLabel.value = health.value.llm.startsWith('mock') ? '模拟演示' : '模型在线';
+    connectionLabel.value = '助理已连接';
   } else {
     connectionLabel.value = '助理未就绪';
   }
@@ -542,6 +543,7 @@ onBeforeUnmount(() => controller?.abort());
 .steps li { border: 1px solid var(--wb-border); border-radius: 6px; padding: 4px 6px; font-size: 11px; }
 .steps li span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--el-color-info); }
 .steps li .step-ok { background: var(--el-color-success); }
+.steps li .step-needs_input { background: var(--el-color-warning); }
 .steps li .step-error { background: var(--el-color-danger); }
 .steps li small { color: var(--wb-muted); margin-left: 3px; }
 .composer { padding: 10px 13px; border-top: 1px solid var(--wb-border); }

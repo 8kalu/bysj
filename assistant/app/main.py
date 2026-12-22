@@ -119,6 +119,7 @@ async def _save_turn(ctx: ToolContext, question: str, dept_id: int | None, outco
         latency_ms=trace["latencyMs"],
         token_in=trace["promptTokens"],
         token_out=trace["completionTokens"],
+        memory=outcome.pop("_memory"),
     )
 
 
@@ -173,8 +174,8 @@ async def chat(req: ChatRequest) -> dict:
     payload = await require_user(req.token)
     ctx = ToolContext(req.token, auth.user_id(payload), req.session_id or new_session_id(), uuid.uuid4().hex)
     try:
-        history = await asyncio.to_thread(audit.history, ctx.session_id, ctx.user_id)
-        outcome = await agent.run(ctx.session_id, question, ctx, history)
+        memory = await asyncio.to_thread(audit.memory, ctx.session_id, ctx.user_id)
+        outcome = await agent.run(ctx.session_id, question, ctx, memory)
         outcome["auditId"] = await _save_turn(ctx, question, auth.dept_id(payload), outcome)
     except Exception as exc:  # noqa: BLE001
         logger.error("对话或审计失败：%s", type(exc).__name__)
@@ -198,8 +199,8 @@ async def chat_stream(req: ChatRequest) -> StreamingResponse:
 
     async def runner() -> dict:
         try:
-            history = await asyncio.to_thread(audit.history, ctx.session_id, ctx.user_id)
-            return await agent.run(ctx.session_id, question, ctx, history, emit=queue.put, step_delay=step_delay)
+            memory = await asyncio.to_thread(audit.memory, ctx.session_id, ctx.user_id)
+            return await agent.run(ctx.session_id, question, ctx, memory, emit=queue.put, step_delay=step_delay)
         finally:
             queue.put_nowait(END_MARKER)
 

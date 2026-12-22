@@ -97,16 +97,36 @@ def main():
         chunk = next(b for b in strong["blocks"] if b["type"] == "citation_list")["items"][0]
         source = http.get(ASSISTANT + "/citations/" + str(chunk["chunkId"]), headers=bearer(admin))
         assert source.status_code == 200 and source.json()["clause_no"] == chunk["clauseNo"]
+        assert source.json()["content"] in strong["reply"]
         weak = chat(http, admin, link_session, "商标注册的流程和费用是多少？")
         assert not any(b["type"] in ("citation", "citation_list") for b in weak["blocks"])
         assert "未找到直接依据" in weak["reply"]
         print("[OK] 强匹配可读原文，库外回答无引用")
 
+        comparison = chat(http, admin, link_session, "制度和合同对逾期交货违约金的算法有什么区别？")
+        clauses = next(b for b in comparison["blocks"] if b["type"] == "citation_list")["items"]
+        assert {c["chunkId"] for c in clauses} == {7100004, 7100012}
+        missing = chat(http, admin, link_session, "《不存在的采购框架合同》对逾期交货如何约定？")
+        assert "未找到直接依据" in missing["reply"] and not any(b["type"] == "citation_list" for b in missing["blocks"])
+        print("[OK] 制度与合同分别回读，指定资料查不到时说明缺口")
+
         amount = chat(http, admin, uuid.uuid4().hex, "2026年10月已审核待入库的采购金额是多少？")
         assert "元人民币" in amount["reply"]
-        order = chat(http, admin, uuid.uuid4().hex, "查询采购订单PO20261018000002原币金额")
+        order_session = uuid.uuid4().hex
+        order = chat(http, admin, order_session, "查询采购订单PO20261018000002原币金额")
         assert "USD 7200" in order["reply"] and "2026-11-05" in order["reply"]
         print("[OK] 本位币汇总与指定订单原币金额使用各自口径")
+
+        followup = chat(http, admin, order_session, "这张单的汇率呢？")
+        assert "订单汇率 7.12" in followup["reply"] and "_memory" not in followup
+        other_user = chat(http, staff, order_session, "这张单的汇率呢？")
+        assert "请提供完整单号" in other_user["reply"] and not other_user["trace"]["tools"]
+        live_rate = chat(http, admin, order_session, "今天美元兑人民币汇率是多少？")
+        assert "没有实时外汇行情" in live_rate["reply"] and not live_rate["trace"]["tools"]
+        chat(http, admin, order_session, "查询 PO2026 的订单")
+        unresolved = chat(http, admin, order_session, "这张单的汇率呢？")
+        assert "请提供完整单号" in unresolved["reply"] and not unresolved["trace"]["tools"]
+        print("[OK] 同一用户追问重新取数，库外汇率、其他用户及模糊单号均不会沿用订单")
 
         # 取消测试需要 ENABLE_DEBUG_TOOLS=1，以便稳定地在工具执行前停住。
         stopped_session = uuid.uuid4().hex

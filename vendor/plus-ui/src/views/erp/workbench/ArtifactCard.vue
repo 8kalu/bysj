@@ -69,7 +69,7 @@ const columns: Record<string, string> = {
   orderNo: '单号', supplierId: '供应商', statusLabel: '状态', status: '状态', totalQty: '数量',
   totalAmount: '原币金额', expectDate: '期望到货', orderDate: '下单日期', lineNo: '行号', itemId: '物料',
   itemCode: '物料编码', itemName: '物料名称', qty: '账面', receivedQty: '已入库', price: '单价',
-  amount: '金额', warehouseId: '仓库', batchNo: '批次', lockedQty: '已锁定', currency: '币种'
+  amount: '金额', warehouseId: '仓库', batchNo: '批次', lockedQty: '已锁定', available: '可用', currency: '币种'
 };
 const columnName = (value: string) => columns[value] ?? value;
 </script>

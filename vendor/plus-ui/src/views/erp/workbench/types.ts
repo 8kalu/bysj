@@ -111,7 +111,7 @@ export type StreamEvent =
   | { type: 'step_start'; tool: string }
   | { type: 'step_end'; tool: string; status: string; ms: number }
   | { type: 'block'; block: Block }
-  | { type: 'done'; reply: string; blocks: Block[]; auditId: ErpId; trace: { mock: boolean } }
+  | { type: 'done'; reply: string; blocks: Block[]; auditId: ErpId; trace: { mock: boolean; modelUsed?: boolean } }
   | { type: 'error' | 'cancelled'; message: string };
 
 export interface AuditRow {
